@@ -27,6 +27,9 @@
 	var/can_land = TRUE
 	/// Connected transponder consoles; each console unregisters during teardown.
 	var/list/transponders = list()
+	/// Physical navigation computers and stealth machines registered aboard.
+	var/list/radar_consoles = list()
+	var/list/stealth_devices = list()
 	/// Hull tiles inside the ship's own areas, measured once at registration.
 	var/hull_mass = 0
 	/// Physical deck reservations owned by this vessel, retained independently from native guest movement.
@@ -142,6 +145,8 @@
 	for(var/obj/machinery/computer/stationtrauma_transponder/device as anything in transponders)
 		device.vessel = null
 	transponders.Cut()
+	radar_consoles.Cut()
+	stealth_devices.Cut()
 	owned_z_levels.Cut()
 	fusion_core = null
 	QDEL_NULL(overmap)

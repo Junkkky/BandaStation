@@ -16,9 +16,7 @@
 	var/encounter_y = 0
 	/// Earliest world.time for the next passive ship detection pass.
 	var/next_detection = 0
-	/// Earliest world.time for the next active sector scan.
-	var/next_scan = 0
-	/// Active detection reach in virtual sector units.
+	/// Baseline passive detection reach in virtual sector units.
 	var/sensor_range = 600
 	/// Current crew-facing navigation hazard status.
 	var/encounter_status = "Маршрут свободен"

@@ -15,10 +15,28 @@ export type Contact = Position & {
   id: number;
   age: number;
   mode: string;
+  trackable?: BooleanLike;
   vx?: number;
   vy?: number;
   fauna?: { kind: string; name: string; dead: BooleanLike };
-  identity?: { callsign: string; faction: string };
+  identity?: {
+    callsign: string;
+    faction: string;
+    name?: string;
+    class?: string;
+    registration?: string;
+  } | null;
+};
+export type RadarEmission = Position & { radius: number };
+export type RadarStatus = {
+  online: BooleanLike;
+  active_range: number;
+  cooldown: number;
+  stealth?: {
+    status: 'ready' | 'active' | 'cooldown' | 'unpowered' | 'broken';
+    remaining: number | null;
+    cooldown: number;
+  } | null;
 };
 
 export function contactName(contact: Contact, unknown = 'Неопознанное судно') {
@@ -155,6 +173,10 @@ export type NavigationData = Position & {
   /** Sensor noise from 0 to 1, as near the star. */
   interference: number;
   sensor_range: number;
+  radar?: RadarStatus;
+  emissions?: RadarEmission[];
+  target_lock?: Contact | null;
+  target_lost?: BooleanLike;
   dock_range: number;
   can_dock: BooleanLike;
   routes: Site[];
@@ -256,6 +278,10 @@ export type ChartData = Pick<
   | 'shield_up'
   | 'trajectory'
   | 'sensor_range'
+  | 'radar'
+  | 'emissions'
+  | 'target_lock'
+  | 'target_lost'
   | 'dock_range'
   | 'jump_point_range'
   | 'survey'

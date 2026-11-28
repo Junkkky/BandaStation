@@ -12,6 +12,7 @@ import {
   distanceLabel,
   type FiringSector,
   type Position,
+  speedLabel,
 } from './SpaceNavigation/types';
 
 const zoomLevels = [1, 2, 4, 8] as const;
@@ -92,6 +93,10 @@ function FireControl({ data }: { data: Data }) {
     problem: aimPoint ? pointProblem(data, weapon, aimPoint) : '',
   }));
   const selected = mounts.filter((mount) => mount.selected);
+  const target = data.target_lock;
+  const targetDistance = target
+    ? Math.hypot(target.x - data.x, target.y - data.y)
+    : Infinity;
   const selectedIds = selected.map(({ weapon }) => weapon.id);
   const inSector = selected.filter((mount) => !mount.problem);
   const readyCount = aimPoint
@@ -136,6 +141,10 @@ function FireControl({ data }: { data: Data }) {
             aimValid={!!inSector.length}
             onAim={data.weapons.length ? setAimPoint : undefined}
             onContact={setFocusedContact}
+            onLock={
+              data.can_control ? (id) => act('radar_lock', { id }) : undefined
+            }
+            onUnlock={() => act('radar_unlock')}
           />
           <div className="SpaceNavigation__legend ShipWeapons__legend">
             {!!selected.length && (
@@ -159,6 +168,71 @@ function FireControl({ data }: { data: Data }) {
           className="ShipWeapons__instruments"
           aria-label="Орудия и контакты"
         >
+          {(target || !!data.target_lost) && (
+            <section
+              className="SpaceNavigation__contacts"
+              aria-label="Сопровождение цели"
+            >
+              {!target ? (
+                <div role="status">Сопровождение потеряно</div>
+              ) : (
+                <>
+                  <strong>
+                    {target.identity?.name ||
+                      target.identity?.callsign ||
+                      `Контакт ${target.id}`}
+                  </strong>
+                  <div>
+                    {[
+                      target.identity?.class,
+                      target.identity?.faction,
+                      target.identity?.registration,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                  <div>
+                    {target.mode === 'active'
+                      ? 'Активный снимок'
+                      : 'Пассивное сопровождение'}
+                    {' · '}
+                    {contactDistance(data, target)} · {Math.floor(target.age)} с
+                    назад
+                  </div>
+                  {typeof target.vx === 'number' &&
+                    typeof target.vy === 'number' && (
+                      <div>
+                        {speedLabel(
+                          Math.hypot(target.vx, target.vy),
+                          data.au_scale,
+                        )}{' '}
+                        · курс{' '}
+                        {Math.round(
+                          (360 +
+                            (Math.atan2(target.vx, target.vy) * 180) /
+                              Math.PI) %
+                            360,
+                        )}
+                        °
+                      </div>
+                    )}
+                  <div>
+                    {data.weapons.some(
+                      (weapon) => targetDistance <= weapon.range,
+                    )
+                      ? 'В дальности орудий'
+                      : 'Вне дальности орудий'}
+                  </div>
+                  <Button
+                    disabled={!data.can_control}
+                    onClick={() => act('radar_unlock')}
+                  >
+                    Снять захват
+                  </Button>
+                </>
+              )}
+            </section>
+          )}
           <section
             className="SpaceNavigation__contacts ShipWeapons__mounts"
             aria-labelledby="gunnery-mounts-label"

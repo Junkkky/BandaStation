@@ -852,6 +852,10 @@
 /obj/machinery/light/cold/directional/east,
 /turf/open/floor/mineral/plastitanium,
 /area/shuttle/stationtrauma_space/syndi)
+"ZZ" = (
+/obj/machinery/computer/stationtrauma_stealth/syndicate,
+/turf/open/floor/mineral/plastitanium/red,
+/area/shuttle/stationtrauma_space/syndi/bridge)
 
 (1,1,1) = {"
 aa
@@ -1024,7 +1028,7 @@ ac
 (9,1,1) = {"
 cc
 co
-ck
+ZZ
 ce
 bX
 bS

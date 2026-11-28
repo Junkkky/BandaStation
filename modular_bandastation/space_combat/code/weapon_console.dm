@@ -61,7 +61,7 @@
 	var/list/data = map.navigation_chart_data()
 	var/can_control = can_control_weapons(user)
 	data["can_control"] = can_control
-	data["scan_ready"] = can_control && !map.preparing && !map.relocating && !map.jump_target && world.time >= map.next_scan
+	data["scan_ready"] = can_control && map.radar_online() && !map.preparing && !map.relocating && !map.jump_target && world.time >= map.next_scan
 	var/list/weapons = list()
 	var/list/muzzle_flashes = list()
 	for(var/obj/machinery/stationtrauma_autocannon/gun as anything in vessel.ship_autocannons)
@@ -116,6 +116,10 @@
 	if(QDELETED(map))
 		return FALSE
 	switch(action)
+		if("radar_lock")
+			return map.lock_radar_contact(params["id"])
+		if("radar_unlock")
+			return map.clear_radar_lock()
 		if("scan")
 			map.advance()
 			if(map.jump_target || !map.scan_sector())
@@ -143,10 +147,6 @@
 				balloon_alert(ui.user, "выстрел недоступен")
 			return started
 	return FALSE
-
-/** Nearby acquired contacts remain on the radar while the ship can power fire control. */
-/datum/stationtrauma_overmap/space/proc/fire_control_sensor_range()
-	return length(vessel.ship_autocannons) && vessel.has_power() ? min(sensor_range, ST_AUTOCANNON_RANGE) : 0
 
 /** A ship still in sector space can be tracked while it prepares to dock or land. */
 /datum/stationtrauma_overmap/space/sensor_observable()

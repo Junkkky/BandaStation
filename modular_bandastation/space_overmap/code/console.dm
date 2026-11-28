@@ -27,6 +27,7 @@
 	. = ..()
 	unlocked_designs += list(
 		/datum/design/board/shuttle/stationtrauma_space_navigation,
+		/datum/design/board/shuttle/stationtrauma_stealth,
 		/datum/design/board/stationtrauma_bluespace_drive,
 		/datum/design/board/stationtrauma_engine,
 		/datum/design/board/stationtrauma_engine/left,
@@ -51,10 +52,17 @@
 /obj/machinery/computer/stationtrauma_space_navigation/connect_to_shuttle(mapload, obj/docking_port/mobile/port, obj/docking_port/stationary/dock)
 	. = ..()
 	var/obj/docking_port/mobile/stationtrauma_space/ship = port
+	if(vessel)
+		vessel.radar_consoles -= src
 	if(istype(ship) && ship.is_in_shuttle_bounds(src))
 		vessel = ship
+		ship.radar_consoles |= src
+	else
+		vessel = null
 
 /obj/machinery/computer/stationtrauma_space_navigation/Destroy()
+	if(vessel)
+		vessel.radar_consoles -= src
 	vessel = null
 	return ..()
 
@@ -92,6 +100,10 @@
 		"sensor_range" = sensor_range, "dock_range" = ST_SPACE_DOCK_RANGE, "jump_point_range" = ST_JUMP_POINT_RANGE,
 		"interference" = round(interference, 0.05),
 		"scan_age" = isnull(last_ping) ? null : (world.time - last_ping) / (1 SECONDS),
+		"radar" = radar_data(),
+		"emissions" = radar_emission_data(),
+		"target_lock" = radar_lock_data(),
+		"target_lost" = radar_target_lost,
 	)
 
 /obj/machinery/computer/stationtrauma_space_navigation/ui_data(mob/user)
@@ -160,7 +172,7 @@
 		"can_cancel_release" = capture && !capture.closing && capture.release_helm == map,
 		"landing" = target?.landing, "distance" = distance,
 		"eta" = target_speed > 0 ? max(0, distance - map.radius - target.radius) / target_speed : null,
-		"scan_ready" = !map.preparing && !map.relocating && map.is_operational() && world.time >= map.next_scan && !panel_open && !(machine_stat & (NOPOWER|BROKEN)),
+		"scan_ready" = !map.preparing && !map.relocating && map.radar_online() && world.time >= map.next_scan && !panel_open && !(machine_stat & (NOPOWER|BROKEN)),
 		"can_dock" = !map.preparing && !map.docked && !map.helm_engaged && map.speed <= ST_NAV_STOPPED_SPEED \
 			&& (!map.station_clearance_required(dock_target) || map.has_station_clearance(dock_target)) && map.can_dock(dock_target, map.control_revision),
 		"encounter" = map.encounter_status,
@@ -275,6 +287,12 @@
 		if("maneuver")
 			var/direction = value
 			return IS_FINITE(direction) && map.command_maneuver(direction)
+		if("radar_lock")
+			return map.lock_radar_contact(value)
+		if("radar_unlock")
+			return map.clear_radar_lock()
+		if("stealth")
+			return map.toggle_stealth()
 		if("scan")
 			if(!map.scan_sector())
 				return FALSE

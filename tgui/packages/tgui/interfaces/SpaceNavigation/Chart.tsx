@@ -79,6 +79,8 @@ type Props = {
   hoveredTarget: string | null;
   focusedContact: number | null;
   onContact: (id: number) => void;
+  onLock?: (id: number) => void;
+  onUnlock?: () => void;
   onSite?: (id: string) => void;
   selectableSites?: string[];
   onPad?: (number: number) => void;
@@ -94,6 +96,8 @@ export function Chart({
   focusedContact,
   onAim,
   onContact,
+  onLock,
+  onUnlock,
   onSite,
   selectableSites,
   onPad,
@@ -102,6 +106,9 @@ export function Chart({
   hoveredTarget,
 }: Props) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [menu, setMenu] = useState<(Position & { id: number }) | null>(null);
+  const menuContact =
+    menu && data.ship_contacts.find((contact) => contact.id === menu.id);
   const drag = useRef<Position | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const scale = 0.16 * zoom;
@@ -234,6 +241,7 @@ export function Chart({
         }
         onContextMenu={(event) => event.preventDefault()}
         onMouseDown={(event) => {
+          setMenu(null);
           if (event.button !== 2) return;
           event.preventDefault();
           drag.current = { x: event.clientX, y: event.clientY };
@@ -568,8 +576,53 @@ export function Chart({
                 onPad={onPad}
               />
             ))}
+        {!!data.radar?.online && (
+          <circle
+            cx={own.x}
+            cy={own.y}
+            r={data.sensor_range * scale}
+            fill="none"
+            stroke="#619c81"
+            strokeOpacity={0.6}
+            pointerEvents="none"
+          >
+            <title>Радиус пассивного радара</title>
+          </circle>
+        )}
+        {!!data.radar?.online && (
+          <circle
+            cx={own.x}
+            cy={own.y}
+            r={data.radar.active_range * scale}
+            fill="none"
+            stroke="#62826f"
+            strokeDasharray="2 8"
+            pointerEvents="none"
+          >
+            <title>Радиус активного радара</title>
+          </circle>
+        )}
+        {data.emissions?.map((emission) => {
+          const position = point(emission.x, emission.y);
+          return (
+            <circle
+              key={[emission.x, emission.y].join(':')}
+              cx={position.x}
+              cy={position.y}
+              r={emission.radius * scale}
+              fill="#7562a4"
+              fillOpacity={0.18}
+              stroke="#ac92dc"
+              strokeDasharray="5 5"
+            >
+              <title>Область источника радиолокационного излучения</title>
+            </circle>
+          );
+        })}
         {data.ship_contacts.map((contact) => {
           const p = point(contact.x, contact.y);
+          const locked = data.target_lock?.id === contact.id;
+          const lost = contact.trackable === 0 || contact.trackable === false;
           return (
             <g
               key={contact.id}
@@ -578,6 +631,19 @@ export function Chart({
               tabIndex={0}
               aria-label={`${contact.fauna ? 'Биосигнатура' : 'Контакт'} ${contact.id} · ${contactName(contact)}`}
               aria-pressed={contact.id === focusedContact}
+              opacity={lost ? 0.45 : 1}
+              onMouseDown={(event) => {
+                if (event.button === 2 && onLock) event.stopPropagation();
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                if (onLock)
+                  setMenu({
+                    id: contact.id,
+                    x: event.clientX,
+                    y: event.clientY,
+                  });
+              }}
               onClick={(event) => {
                 onContact(contact.id);
                 if (onAim) {
@@ -605,13 +671,15 @@ export function Chart({
               <g
                 transform={`translate(${p.x} ${p.y})`}
                 color={
-                  contact.id === focusedContact
-                    ? '#edc587'
-                    : contact.age >= 20
-                      ? '#6e7664'
-                      : contact.fauna
-                        ? '#9cdcb1'
-                        : '#d2a46a'
+                  locked
+                    ? '#ed8585'
+                    : contact.id === focusedContact
+                      ? '#edc587'
+                      : contact.age >= 20
+                        ? '#6e7664'
+                        : contact.fauna || contact.identity
+                          ? '#9cdcb1'
+                          : '#d2a46a'
                 }
               >
                 {contact.fauna ? (
@@ -627,6 +695,7 @@ export function Chart({
                 pointerEvents="none"
               >
                 К{contact.id} / {contactName(contact, '?')}
+                {locked && ' · ЗАХВАТ'}
               </text>
               {contact.id === focusedContact &&
                 contact.vx !== undefined &&
@@ -646,7 +715,7 @@ export function Chart({
             age={data.scan_age}
             x={own.x}
             y={own.y}
-            radius={data.sensor_range * scale}
+            radius={(data.radar?.active_range ?? data.sensor_range) * scale}
           />
         )}
         {data.trajectory.map(({ x, y, seconds }, index) => {
@@ -861,6 +930,45 @@ export function Chart({
           />
         )}
       </svg>
+      {menu && menuContact && (
+        <div
+          className="SpaceNavigation__contact-menu"
+          style={{
+            position: 'fixed',
+            zIndex: 20,
+            left: Math.min(menu.x, window.innerWidth - 186),
+            top: Math.min(menu.y, window.innerHeight - 108),
+          }}
+        >
+          <Button
+            disabled={!menuContact.trackable}
+            onClick={() => {
+              onLock?.(menuContact.id);
+              setMenu(null);
+            }}
+          >
+            Захватить цель
+          </Button>
+          {!!data.target_lock && (
+            <Button
+              onClick={() => {
+                onUnlock?.();
+                setMenu(null);
+              }}
+            >
+              Снять захват
+            </Button>
+          )}
+          <Button
+            onClick={() => {
+              onContact(menuContact.id);
+              setMenu(null);
+            }}
+          >
+            Информация о контакте
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
