@@ -263,6 +263,7 @@
 	var/local_angle = WRAP(angle - map.course + dir2angle(map.vessel.preferred_direction), 0, 360)
 	show_muzzle_flash(muzzle, local_angle)
 	round.fire(local_angle)
+	map.reveal_weapon_discharge()
 	last_shot_time = world.time
 	last_shot_heading = angle
 	SStgui.update_uis(console)

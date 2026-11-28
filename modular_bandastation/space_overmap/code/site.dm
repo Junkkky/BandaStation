@@ -120,23 +120,29 @@
 	var/static/list/structures = list("cargo" = "Груз", "asteroids" = "Астероиды", "sos" = "Сигнал бедствия")
 	return structures[site.approach_scene] || "???"
 
+/** Chart fixed contacts only; moving carrier positions come from the observer's ship samples. */
+/datum/stationtrauma_overmap/proc/observe_radar_sites(reach)
+	var/found = 0
+	for(var/id in sites)
+		var/datum/stationtrauma_overmap_site/space/site = sites[id]
+		if(QDELETED(site) || site.host || site.pad_parent || site.failed || istype(site, /datum/stationtrauma_overmap_site/space/nukeops_berth) || istype(site, /datum/stationtrauma_overmap_site/space/distress/casualty) || knows_site(site) || distance_to(site) > reach)
+			continue
+		discover_site(site)
+		found++
+	return found
+
 /** A bounded metadata pulse, independent of loading and never exposing contacts outside detection range. */
 /datum/stationtrauma_overmap/space/proc/scan_sector()
-	if(relocating || preparing || !is_operational() || world.time < next_scan)
+	if(relocating || preparing || !radar_online() || world.time < next_scan)
 		return FALSE
-	next_scan = world.time + 20 SECONDS
+	next_scan = world.time + radar_cooldown
 	last_ping = world.time
 	var/found = 0
-	var/reach = sensor_range
+	var/reach = active_radar_range()
 	found += observe_ships(reach)
 	found += observe_biosignatures(reach, "active")
-	for(var/id in sites)
-		var/datum/stationtrauma_overmap_site/site = sites[id]
-		if(istype(site, /datum/stationtrauma_overmap_site/space/nukeops_berth))
-			continue
-		if(!istype(site, /datum/stationtrauma_overmap_site/space/distress/casualty) && !knows_site(site) && !site.failed && distance_to(site) <= reach)
-			discover_site(site)
-			found++
+	emit_radar_pulse()
+	found += observe_radar_sites(reach)
 	for(var/datum/stationtrauma_overmap_zone/zone as anything in zones)
 		if(!charted_zones[zone] && (pos_x - zone.pos_x) ** 2 + (pos_y - zone.pos_y) ** 2 <= (reach + zone.radius) ** 2)
 			charted_zones[zone] = TRUE

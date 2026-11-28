@@ -122,6 +122,7 @@
 	selected_destination = null
 	prepared_site = null
 	ship_observations.Cut()
+	reset_radar_sector()
 	last_ping = null
 	pos_x = encounter_x = arrival ? arrival[1] : target.entry_x
 	pos_y = encounter_y = arrival ? arrival[2] : target.entry_y

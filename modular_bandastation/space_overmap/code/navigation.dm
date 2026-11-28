@@ -104,19 +104,14 @@
 
 /** Passive ship observations within sensor range, refreshed every two seconds. */
 /datum/stationtrauma_overmap/space/proc/listen()
-	next_listen = world.time + 2 SECONDS
-	observe_ships(sensor_range, passive = TRUE, tracked_reach = fire_control_sensor_range())
-	observe_biosignatures(sensor_range / 2, "passive")
-
-/** Nominal drive load distinguishes powered manoeuvres from unpowered drift. */
-/datum/stationtrauma_overmap/space/detection_signature()
-	var/drive = 0
-	if(helm_engaged)
-		drive = abs(throttle) / 100
-		if(braking || maneuver_direction)
-			drive = 1
-		drive *= vessel.engines_running ? engine_fraction() : 0
-	return max(..(), 0.1 + 0.4 * drive)
+	next_listen = world.time + ST_RADAR_REFRESH
+	if(radar_online())
+		observe_ships(passive_radar_range(), passive = TRUE)
+		observe_radar_sites(passive_radar_range())
+		observe_biosignatures(passive_radar_range() / 2, "passive")
+	prune_radar_contacts()
+	update_radar_lock()
+	prune_radar_emissions()
 
 /datum/stationtrauma_overmap/space/is_operational()
 	return !QDELETED(vessel)

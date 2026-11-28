@@ -284,6 +284,8 @@ function Navigation({ data }: { data: NavigationData }) {
               hoveredTarget={hoveredTarget}
               data={data}
               focusedContact={focusedContact}
+              onLock={(id) => act('radar_lock', { value: id })}
+              onUnlock={() => act('radar_unlock')}
               onContact={inspectContact}
               onSite={selectSite}
               onPad={(number) => act('landing_pad', { value: number })}
@@ -372,6 +374,48 @@ function Navigation({ data }: { data: NavigationData }) {
               />
             </Button>
           </div>
+
+          {data.radar && (
+            <div className="SpaceNavigation__radar-status">
+              <span>
+                {data.radar.online ? 'Радар включён' : 'Радар отключён'}
+              </span>
+              <span title="Пассивный и активный радиусы">
+                {distance(data.sensor_range)} /{' '}
+                {distance(data.radar.active_range)}
+              </span>
+              {!!data.radar.cooldown && (
+                <span>Импульс через {Math.ceil(data.radar.cooldown)} с</span>
+              )}
+              {!!data.emissions?.length && (
+                <span>Обнаружено чужое излучение</span>
+              )}
+              {data.radar.stealth &&
+                (() => {
+                  const { status, remaining, cooldown } = data.radar.stealth;
+                  return (
+                    <Button
+                      selected={status === 'active'}
+                      disabled={status !== 'ready' && status !== 'active'}
+                      onClick={() => act('stealth')}
+                    >
+                      {
+                        {
+                          ready: 'Включить маскировку',
+                          active:
+                            remaining === null
+                              ? 'Отключить маскировку'
+                              : `Маскировка · ${Math.ceil(remaining)} с`,
+                          cooldown: `Маскировка · заряд ${Math.ceil(cooldown)} с`,
+                          unpowered: 'Маскировка обесточена',
+                          broken: 'Маскировка неисправна',
+                        }[status]
+                      }
+                    </Button>
+                  );
+                })()}
+            </div>
+          )}
 
           {data.board && (
             <div className="SpaceNavigation__engine-control">

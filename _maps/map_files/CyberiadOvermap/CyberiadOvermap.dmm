@@ -103698,6 +103698,10 @@
 	},
 /turf/open/floor/iron/white,
 /area/station/science/robotics/lab)
+"ZZZ" = (
+/obj/machinery/computer/stationtrauma_station_radar,
+/turf/open/floor/iron,
+/area/station/command/bridge)
 
 (1,1,1) = {"
 doz
@@ -198912,7 +198916,7 @@ iIl
 mUU
 cex
 fZj
-owV
+ZZZ
 aBi
 mXI
 gQe

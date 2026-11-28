@@ -267,6 +267,7 @@
 		return FALSE
 	for(var/datum/stationtrauma_overmap/space/member as anything in assembly)
 		member.ship_observations.Cut()
+		member.reset_radar_sector()
 		member.last_ping = null
 		var/datum/stationtrauma_overmap_site/space/destination = member.docked?.docking_target || member.docked
 		member.selected_destination = destination?.id

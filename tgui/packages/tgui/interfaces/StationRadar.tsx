@@ -83,7 +83,15 @@ function RadarDisplay() {
             onContact={selectContact}
           />
           <div className="SpaceNavigation__legend StationRadar__footer">
-            <span>Дальность импульса · {range}</span>
+            <span>Пассивный · {range}</span>
+            <span>
+              Импульс ·{' '}
+              {distanceLabel(
+                data.radar?.active_range ?? data.sensor_range,
+                data.au_scale,
+              )}
+            </span>
+            {!!data.emissions?.length && <span>Обнаружено излучение</span>}
             <button
               type="button"
               className="Button"

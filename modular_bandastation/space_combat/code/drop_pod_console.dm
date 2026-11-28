@@ -158,6 +158,7 @@
 		return FALSE
 	playsound(get_turf(pod), 'sound/effects/bang.ogg', 55, TRUE)
 	pod.launched = TRUE
+	source.reveal_weapon_discharge()
 	pod.resistance_flags |= INDESTRUCTIBLE
 	pod.flight = new(pod, source, target, contact_label, section, site)
 	pod.forceMove(transit)
