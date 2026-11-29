@@ -12,7 +12,7 @@
 	var/specialization = "Торговый узел"
 	/// Supply pack type to remaining crates; each core owns its copy.
 	var/list/stock = list()
-	/// Supply pack type to the group replenished by local deliveries.
+	/// Supply pack type to its local catalogue group.
 	var/list/groups = list()
 	/// Maximum crates of each listed pack.
 	var/capacity = 9
@@ -20,7 +20,7 @@
 	var/list/request_types = list()
 	/// Request type to owned request instance.
 	var/list/requests = list()
-	/// Maximum simultaneous requests in each replenishment group.
+	/// Maximum simultaneous requests in each demand group.
 	var/requests_per_group = 2
 	/// Percent chance that a newly selected rotating quota pays a premium.
 	var/high_demand_chance = 20
@@ -30,9 +30,9 @@
 	var/list/demand_multipliers = list()
 	/// Commodity category to selection frequency coefficient, independent of price.
 	var/list/demand_weights = list()
-	/// Replenishment group to the last two selected request types, owned by this core.
+	/// Demand group to the last two selected request types, owned by this core.
 	var/list/request_history = list()
-	/// Source cargo category to local replenishment group.
+	/// Source cargo category to local catalogue group.
 	var/list/catalogue_groups = list()
 	/// Initial crates for imported catalogue entries without an explicit stock override.
 	var/default_stock = 3
@@ -77,7 +77,7 @@
 	output_pad = null
 	return ..()
 
-/** Select a local replenishment group without duplicating the cargo catalogue. */
+/** Select a local catalogue group without duplicating the cargo catalogue. */
 /obj/machinery/trade_hub_core/proc/get_pack_group(datum/supply_pack/pack)
 	if(pack.order_flags & ORDER_TRADE_HUB_ONLY)
 		return groups[pack.type]
@@ -97,7 +97,7 @@
 /obj/machinery/trade_hub_core/proc/can_trade_pack(datum/supply_pack/pack, list/personal_access, reputation = 50)
 	if(!supports_pack(pack) || reputation < required_reputation(pack) || ((pack.order_flags & ORDER_SPECIAL) && !(pack.order_flags & ORDER_SPECIAL_ENABLED)))
 		return FALSE
-	return isnull(personal_access) || !pack.access_view || (pack.access_view in personal_access)
+	return isnull(personal_access) || !pack.access_view || (pack.access_view in personal_access) || sells_arms_without_nt_id(pack)
 
 /** Import runtime-generated IDs only after the owning cargo registry is ready. */
 /obj/machinery/trade_hub_core/proc/ensure_catalog()
@@ -373,6 +373,9 @@
 		cash_charged = trade_hub_charge_cash(tender, price, user, counter)
 		success = cash_charged
 	if(success)
+		if(cash && sells_arms_without_nt_id(pack))
+			var/obj/structure/closet/crate/weapon_crate = astype(product)
+			weapon_crate?.unlock()
 		shipment.forceMove(delivery_tile)
 		success = !QDELETED(shipment) && shipment.loc == delivery_tile
 	var/message
@@ -440,7 +443,7 @@
 		if(!isnull(request.batch_size) && request.delivered == request.batch_size)
 			request.ready_at = world.time + request.restock_delay
 			request.restock_timer = addtimer(CALLBACK(src, PROC_REF(complete_restock), request), request.restock_delay, TIMER_STOPPABLE)
-			message += " Пополнение группы «[request.group]» через [request.restock_delay / (1 SECONDS)] с."
+			message += " Пополнение запасов узла через [request.restock_delay / (1 SECONDS)] с."
 	else
 		message = "На площадке приёма нет подходящего груза."
 	busy = FALSE
@@ -540,9 +543,8 @@
 	request.ready_at = 0
 	request.delivered = 0
 	for(var/pack_type in stock)
-		if(groups[pack_type] == request.group)
-			stock[pack_type] = min(capacity, stock[pack_type] + request.restock_amount)
-	status = "Пополнены запасы группы «[request.group]»."
+		stock[pack_type] = min(capacity, stock[pack_type] + request.restock_amount)
+	status = "Запасы узла пополнены."
 	if(request.remaining <= 0)
 		request.renew_at = world.time + request.renewal_delay
 		request.renewal_timer = addtimer(CALLBACK(src, PROC_REF(renew_request), request), request.renewal_delay, TIMER_STOPPABLE)

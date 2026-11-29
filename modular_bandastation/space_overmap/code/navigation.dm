@@ -233,23 +233,26 @@
  *
  * Arguments:
  * * damping - Deceleration per second that acts whatever the engines do
+ * * acceleration - Acceleration available from the engines at the time of the step or forecast
+ * * speed_limit - Maximum powered speed for manual flight at that same time
  */
-/datum/stationtrauma_overmap/space/proc/thrust_step(seconds, available, direction, heading, vx, vy, damping = 0)
-	var/change_x = sin(heading) * available - vx
-	var/change_y = cos(heading) * available - vy
-	var/acceleration = get_braking_acceleration()
+/datum/stationtrauma_overmap/space/proc/thrust_step(seconds, available, direction, heading, vx, vy, damping = 0, acceleration = get_braking_acceleration(), speed_limit = (autopilot || braking) ? 0 : max_speed())
+	var/heading_x = sin(heading)
+	var/heading_y = cos(heading)
+	var/change_x = heading_x * available - vx
+	var/change_y = heading_y * available - vy
 	if(!autopilot && !braking)
-		var/forward_speed = sin(heading) * vx + cos(heading) * vy
+		var/forward_speed = heading_x * vx + heading_y * vy
 		var/budget = acceleration * seconds
 		var/forward_change = clamp(available - forward_speed, -budget, budget)
 		var/side_change = budget * (!!(direction & EAST) - !!(direction & WEST))
 		var/requested = sqrt(forward_change ** 2 + side_change ** 2)
 		var/budget_scale = requested > budget ? budget / requested : 1
-		var/next_x = vx + (sin(heading) * forward_change + cos(heading) * side_change) * budget_scale
-		var/next_y = vy + (cos(heading) * forward_change - sin(heading) * side_change) * budget_scale
+		var/next_x = vx + (heading_x * forward_change + heading_y * side_change) * budget_scale
+		var/next_y = vy + (heading_y * forward_change - heading_x * side_change) * budget_scale
 		var/next_speed = sqrt(next_x ** 2 + next_y ** 2)
 		// Permit steering at the cap, and preserve existing drift after engine damage.
-		var/limit = max(max_speed(), sqrt(vx ** 2 + vy ** 2))
+		var/limit = max(speed_limit, sqrt(vx ** 2 + vy ** 2))
 		var/scale = next_speed > limit ? limit / next_speed : 1
 		change_x = next_x * scale - vx
 		change_y = next_y * scale - vy
@@ -289,11 +292,14 @@
 	var/available = braking ? 0 : get_target_speed()
 	var/damping = drift_damping()
 	var/rate = turn_rate()
+	// Hardware and power do not change during a synchronous forecast.
+	var/acceleration = get_braking_acceleration()
+	var/speed_limit = (autopilot || braking) ? 0 : max_speed()
 	// Forecast holds the current order; future autopilot decisions and collisions can change it.
 	for(var/second in 1 to 60)
 		var/turn = WRAP(ordered_course - heading + 180, 0, 360) - 180
 		heading = WRAP(heading + clamp(turn, -rate, rate), 0, 360)
-		var/list/step = thrust_step(1, available, maneuver_direction, heading, vx, vy, damping)
+		var/list/step = thrust_step(1, available, maneuver_direction, heading, vx, vy, damping, acceleration, speed_limit)
 		x += step[1]
 		y += step[2]
 		vx = step[3]
@@ -310,6 +316,7 @@
 	if(.)
 		if(id != previous_destination)
 			cancel_station_docking()
+			rescue_bearing = null
 		clear_biosignature_course()
 		prepared_site = sites[id]
 
@@ -326,7 +333,9 @@
 		return TRUE
 	if(!propulsion_available() || arrival_pending || relocating)
 		return FALSE
-	return ..()
+	. = ..()
+	if(.)
+		rescue_bearing = null
 
 /**
  * Cast off from the current berth or hull, then engage the helm.
@@ -479,6 +488,7 @@
 /datum/stationtrauma_overmap/space/arrive(datum/stationtrauma_overmap_site/site)
 	if(autopilot && can_arrive(site))
 		stop("Точка назначения достигнута: [site_label(site)]")
+		report_rescue_bearing(site)
 	arrival_pending = FALSE
 
 /** Resolve the berth for the selected object, keeping that object selected throughout docking. */
@@ -580,6 +590,7 @@
 	var/list/diagnostic = list()
 	var/ready = FALSE
 	var/physical_docking = site.landing || site.physical_docking
+	var/datum/stationtrauma_overmap_site/space/distress/casualty/rescue = site
 	var/obj/docking_port/stationary/target_berth = site.berth
 	var/datum/callback/before_takeoff
 	if(controlled || hangar)
@@ -604,12 +615,16 @@
 			diagnostic["reason"] = "причал стал недоступен во время сближения"
 		if(approached && target_berth)
 			connection.direction = !physical_docking && site.ruin_id ? REVERSE_DIR(target_berth.dir) : WEST
+			if(istype(rescue))
+				connection.direction = rescue.passage_direction(rescue.rescue_turf(), get_turf(target_berth))
 			if(physical_docking)
 				ready = relocate(target_berth, before_takeoff)
 				if(!ready)
 					diagnostic["reason"] = standard_berth?.preflight_problem || "перемещение к месту стыковки не выполнено"
 			else
-				ready = connection.connect(target_berth, budget, FALSE, 1, 1) && connection.activate(budget, CALLBACK(src, PROC_REF(can_dock), site, revision))
+				// Castaways can drift all the way to the last tile. Keep the borders of their shared rescue level traversable.
+				var/link_borders = !istype(site, /datum/stationtrauma_overmap_site/space/distress)
+				ready = connection.connect(target_berth, budget, FALSE, 1, 1) && connection.activate(budget, CALLBACK(src, PROC_REF(can_dock), site, revision), link_borders)
 	catch(var/exception/failure)
 		diagnostic["reason"] = "ошибка при выполнении манёвра"
 		stack_trace("Space prototype docking failed: [failure]")
@@ -658,6 +673,7 @@
 	pos_x = site.pos_x
 	pos_y = site.pos_y
 	status = (site.landing || hangar) ? "Посадка: [site.name]" : "Стыковка: [site.name]"
+	report_rescue_bearing(site)
 	// the station hears which berth a hull has come to; ships set at their berths before the round are not news
 	if(slot && is_station_level(slot.z) && SSticker.HasRoundStarted())
 		minor_announce("Причал «[site.name]» — прибытие: [public_ship_label()].", "Диспетчерская станции")

@@ -43,19 +43,79 @@
 	navigation.pos_x = stopped_x - 75
 	var/turf/hull_edge = locate(ship.x + 1, ship.y + 1, ship.z)
 	hull_edge = hull_edge.ChangeTurf(/turf/closed/wall)
+	var/turf/adjacent_deck = get_step(hull_edge, NORTH)
+	var/turf/outside_deck = get_step(hull_edge, SOUTHEAST)
+	outside_deck = outside_deck.ChangeTurf(/turf/open/floor/plating)
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "Restarting the engine in spitting range must attract the worm again.")
 	worm.process(1)
 	TEST_ASSERT_EQUAL(length(sector.kinetic_shots), 1, "The worm must launch a shot onto the sector map.")
 	TEST_ASSERT(navigation.set_engines_running(FALSE), "The target must be able to cut its engine after the shot.")
 	var/deadline = world.time + 12 SECONDS
 	UNTIL(hull_edge.GetComponent(/datum/component/acid) || world.time >= deadline)
-	TEST_ASSERT(hull_edge.GetComponent(/datum/component/acid), "The launched glob must reach and corrode actual hull plating after engine shutdown.")
+	var/datum/component/acid/direct_acid = hull_edge.GetComponent(/datum/component/acid)
+	TEST_ASSERT_NOTNULL(direct_acid, "The launched glob must reach and corrode actual hull plating after engine shutdown.")
+	var/datum/component/acid/splash_acid = adjacent_deck.GetComponent(/datum/component/acid)
+	TEST_ASSERT_NOTNULL(splash_acid, "The same glob must splash acid onto adjacent hull plating.")
+	TEST_ASSERT(direct_acid.acid_volume > 50 && direct_acid.acid_volume > splash_acid.acid_volume, "The direct hit must leave a heavier acid coating than the splash or the old glob.")
+	TEST_ASSERT(direct_acid.acid_power > splash_acid.acid_power, "The direct coating must corrode more strongly than the splash.")
+	TEST_ASSERT_NULL(outside_deck.GetComponent(/datum/component/acid), "Splash must stay within the targeted hull, even next to an acidable tile.")
 
 	worm.take_damage(worm.health)
 	navigation.next_scan = world.time
 	TEST_ASSERT(navigation.scan_sector(), "The scanner must sample the worm again after the lethal hit.")
 	echoes = navigation.ship_echo_data()
 	TEST_ASSERT(length(echoes) == 1 && echoes[1]["id"] == echo["id"] && echoes[1]["fauna"]["dead"], "The same sonar contact must now identify the worm as dead.")
+
+/** Two crews cutting the same sector carcass must share a single harvest. */
+/datum/unit_test/overmap_space_worm_harvest
+	parent_type = /datum/unit_test/overmap_docking/ship_pair
+
+/datum/unit_test/overmap_space_worm_harvest/Run()
+	host_navigation.pos_x = navigation.pos_x
+	host_navigation.pos_y = navigation.pos_y
+	navigation.course = dir2angle(ship.preferred_direction)
+	host_navigation.course = dir2angle(host_ship.preferred_direction)
+	var/datum/stationtrauma_space_worm/worm = allocate(__IMPLIED_TYPE__, ship_sector, navigation.pos_x + 3, navigation.pos_y)
+	navigation.update_exterior_contacts()
+	host_navigation.update_exterior_contacts()
+	var/obj/structure/stationtrauma_space_worm/body = navigation.worm_projections?[worm]
+	var/obj/structure/stationtrauma_space_worm/peer_body = host_navigation.worm_projections?[worm]
+	TEST_ASSERT(body && peer_body && body.z != peer_body.z, "Both flight decks must show the same worm.")
+	var/turf/first_site = get_turf(body)
+	var/turf/second_site = get_turf(peer_body)
+
+	var/mob/living/carbon/human/consistent/slow/first_crew = allocate(__IMPLIED_TYPE__, first_site)
+	var/mob/living/carbon/human/consistent/second_crew = allocate(__IMPLIED_TYPE__, second_site)
+	var/obj/item/knife/kitchen/knife = allocate(__IMPLIED_TYPE__, first_site)
+	var/obj/item/knife/kitchen/peer_knife = allocate(__IMPLIED_TYPE__, second_site)
+	first_crew.put_in_active_hand(knife)
+	second_crew.put_in_active_hand(peer_knife)
+	click_wrapper(second_crew, peer_body)
+	TEST_ASSERT(!QDELETED(worm) && worm.health > 0 && worm.health < initial(worm.health), "A knife must still wound the living worm.")
+	worm.take_damage(worm.health)
+	INVOKE_ASYNC(src, PROC_REF(click_wrapper), first_crew, body)
+	TEST_ASSERT(DOING_INTERACTION_WITH_TARGET(first_crew, body), "The first crew must be cutting when the other ship reaches the carcass.")
+	click_wrapper(second_crew, peer_body)
+	var/deadline = world.time + 15 SECONDS
+	UNTIL(!length(first_crew.do_afters) || world.time >= deadline)
+	TEST_ASSERT(QDELETED(worm) && QDELETED(body) && QDELETED(peer_body) && !(worm in ship_sector.space_worms), "Harvest must consume the sector animal and both deck projections.")
+
+	var/list/slabs = first_site.get_all_contents_type(/obj/item/food/meat/slab/space_worm) + second_site.get_all_contents_type(/obj/item/food/meat/slab/space_worm)
+	var/list/glands = first_site.get_all_contents_type(/obj/item/space_worm_acid_gland) + second_site.get_all_contents_type(/obj/item/space_worm_acid_gland)
+	allocated += slabs + glands
+	TEST_ASSERT_EQUAL(length(slabs), 3, "Both attempts together must yield three cuts of meat.")
+	TEST_ASSERT_EQUAL(length(glands), 1, "There must be a single acid gland between the two decks.")
+	var/obj/item/space_worm_acid_gland/gland = glands[1]
+	for(var/obj/item/food/meat/slab/cut as anything in slabs)
+		TEST_ASSERT_EQUAL(cut.loc, gland.loc, "All meat must be recoverable alongside the gland.")
+
+	var/mob/living/carbon/human/butcher = gland.loc == first_site ? first_crew : second_crew
+	var/obj/item/reagent_containers/cup/mortar/mortar = allocate(__IMPLIED_TYPE__, gland.loc)
+	butcher.put_in_hands(gland)
+	gland.melee_attack_chain(butcher, mortar)
+	TEST_ASSERT_EQUAL(mortar.grinded, gland, "The harvested gland must fit into a mortar for processing.")
+	mortar.grind_item(gland, butcher)
+	TEST_ASSERT_EQUAL(mortar.reagents.get_reagent_amount(/datum/reagent/toxin/acid), 10, "Grinding the gland must recover ten units of acid.")
 
 /** A targeted admin spawn must give the selected hull a new sonar contact, even inside a nebula. */
 /datum/unit_test/overmap_space_worm_targeted_spawn
@@ -124,7 +184,10 @@
 	var/mob/living/carbon/human/consistent/survivor = allocate(/mob/living/carbon/human/consistent, box)
 	var/mob/living/carbon/human/consistent/body = allocate(/mob/living/carbon/human/consistent, box)
 	var/mob/living/carbon/human/consistent/rescuer = allocate(/mob/living/carbon/human/consistent, get_turf(ship))
+	var/obj/machinery/computer/stationtrauma_space_navigation/console = allocate(/obj/machinery/computer/stationtrauma_space_navigation, get_turf(ship))
+	console.vessel = ship
 	ADD_TRAIT(survivor, TRAIT_GODMODE, TRAIT_SOURCE_UNIT_TESTS)
+	ADD_TRAIT(rescuer, TRAIT_GODMODE, TRAIT_SOURCE_UNIT_TESTS)
 	navigation.pos_x = 315
 	navigation.pos_y = -280
 	TEST_ASSERT(navigation.strand(box, EAST), "A container lost overboard must land on a physical open-space level.")
@@ -132,9 +195,12 @@
 	qdel(box.drift_handler)
 	loss = navigation.lost_space()
 	TEST_ASSERT(loss.has_casualty(survivor) && loss.has_casualty(body) && !loss.has_casualty(rescuer), "Only the two people who went overboard should register.")
-	var/turf/landing = locate(round(world.maxx / 2), round(world.maxy / 2), loss.level.z_value)
-	box.forceMove(landing)
-	survivor.forceMove(locate(landing.x + 12, landing.y + 8, landing.z))
+	var/list/bounds = ship.return_coords()
+	var/middle_row = round((bounds[2] + bounds[4]) / 2)
+	var/search_y = middle_row + (middle_row < world.maxy / 2 ? 25 : -25)
+	var/turf/body_turf = locate(world.maxx - TRANSITIONEDGE - 2, search_y, loss.level.z_value)
+	box.forceMove(body_turf)
+	survivor.forceMove(locate(round(world.maxx / 2), round(world.maxy / 2), body_turf.z))
 	TEST_ASSERT_NULL(loss.signal, "A real castaway should not create an SOS transmitter.")
 	var/datum/stationtrauma_overmap_sector/space/other_sector = allocate(__IMPLIED_TYPE__)
 	other_sector.id = "unit_test_biosignature_neighbor"
@@ -188,9 +254,9 @@
 	TEST_ASSERT(length(loss.casualties) == 1 && !(other_target.id in rescue_sector.sites), "Deleting one survivor must withdraw just their berth.")
 	loss.last_loss = world.time - 5 MINUTES
 	TEST_ASSERT(loss.busy(), "A lone dead body in a container must hold the loss level for recovery even without a transmitting beacon.")
-	var/ship_edge = navigation.connection.get_ship_edge(ship.return_coords(), 1, WEST)
+	var/ship_edge = navigation.connection.get_ship_edge(ship.return_coords(), 1, EAST)
 	TEST_ASSERT_NOTNULL(ship_edge, "The rescue fixture must have a valid ship-side passage.")
-	for(var/turf/tile as anything in block(locate(ship_edge, 1, ship.z), locate(ship_edge + 1, world.maxy, ship.z)))
+	for(var/turf/tile as anything in block(locate(ship_edge - 1, 1, ship.z), locate(ship_edge, world.maxy, ship.z)))
 		borrow_space(tile)
 	for(var/tick in 1 to 240)
 		navigation.last_update = world.time - 0.5 SECONDS
@@ -198,12 +264,54 @@
 		if(!navigation.helm_engaged)
 			break
 	TEST_ASSERT(!navigation.helm_engaged && navigation.in_arrival_range(target), "Autopilot must actually reach and stop beside the lost body.")
+	var/list/arrival_data = console.ui_data(null)
+	var/list/bearing = arrival_data["rescue_bearing"]
+	TEST_ASSERT(bearing?["contact_id"] == number && bearing["exit"] == "Выход с середины восточного борта", "Arrival must give the selected human contact its usable exit before docking.")
+	TEST_ASSERT(findtext(arrival_data["status"], "Точка назначения достигнута"), "The helm must retain its normal arrival status alongside the scanner reading.")
 	TEST_ASSERT(navigation.dock(instant = TRUE), "Docking at the human contact must open the native map passage.")
-	TEST_ASSERT(navigation.connection.active && target.entrance == landing && target.berth.z == landing.z, "The rescue passage must lead to the level and tile that contain the body.")
-	TEST_ASSERT(box.Move(get_step(landing, EAST)), "The container holding the body must be able to enter the rescue passage.")
+	TEST_ASSERT(navigation.connection.active && target.entrance == body_turf && navigation.connection.direction == EAST, "The rescue passage must open toward the selected body at the eastern edge.")
+	var/east_offset = body_turf.x - target.berth.x
+	bearing = console.ui_data(null)["rescue_bearing"]
+	var/measured_route = bearing?["route"]
+	TEST_ASSERT(findtext(measured_route, "[east_offset] кл. на восток"), "The scanner must report the local distance beyond the actual crossing.")
+	box.forceMove(locate(target.berth.x - 2, search_y, body_turf.z))
+	TEST_ASSERT_EQUAL(console.ui_data(null)["rescue_bearing"]?["route"], measured_route, "Opening the scanner again must not take a new local measurement.")
+	navigation.next_scan = world.time
+	TEST_ASSERT(navigation.scan_sector(), "The rescue sonar must be able to resample the moving target.")
+	bearing = console.ui_data(null)["rescue_bearing"]
+	TEST_ASSERT(!bearing?["exit"] && findtext(bearing?["route"], "Отстыкуйтесь"), "If the body moves behind an open passage, the scanner must replace the old exit with a call for a new approach.")
+	body_turf = locate(world.maxx, search_y, body_turf.z)
+	box.forceMove(body_turf)
+	navigation.next_scan = world.time
+	TEST_ASSERT(navigation.scan_sector(), "The next sonar pulse must sample the target at the map edge.")
+	bearing = console.ui_data(null)["rescue_bearing"]
+	TEST_ASSERT_EQUAL(bearing?["route"], "[world.maxx - target.berth.x] кл. на восток и 25 кл. на [search_y > middle_row ? "север" : "юг"]", "A new sonar pulse must report both local offsets to the body at the last map column.")
+	var/turf/outbound_gate = locate(ship_edge, middle_row, ship.z)
+	rescuer.forceMove(get_step(outbound_gate, WEST))
+	TEST_ASSERT(rescuer.Move(outbound_gate), "The rescuer must be able to enter the east passage from the ship.")
 	var/deadline = world.time + 5 SECONDS
+	UNTIL(rescuer.z == body_turf.z || world.time >= deadline)
+	TEST_ASSERT(rescuer.z == body_turf.z && rescuer.x < body_turf.x, "The rescuer must reach the loss level with the body still ahead.")
+	var/turf/beside_body = get_step(body_turf, SOUTH)
+	for(var/step_index in 1 to get_dist(rescuer, beside_body))
+		TEST_ASSERT(step(rescuer, get_dir(rescuer, beside_body)), "The reported route from midships must be traversable all the way into the edge band.")
+	TEST_ASSERT_EQUAL(get_turf(rescuer), beside_body, "The rescuer must reach the last map column beside the body.")
+	rescuer.start_pulling(box)
+	TEST_ASSERT_EQUAL(rescuer.pulling, box, "The rescuer must be able to grab the container at the map edge.")
+	var/turf/return_gate = get_step(locate(target.berth.x, search_y, body_turf.z), WEST)
+	for(var/step_index in 1 to get_dist(rescuer, return_gate))
+		TEST_ASSERT(step(rescuer, get_dir(rescuer, return_gate)), "The rescuer must be able to tow the container back to the passage.")
+	deadline = world.time + 5 SECONDS
 	UNTIL(box.z == ship.z || world.time >= deadline)
-	TEST_ASSERT(box.z == ship.z && !(body in loss.casualties), "A body carried aboard inside a container must leave the loss registry immediately.")
+	TEST_ASSERT(rescuer.z == ship.z && box.z == ship.z && !(body in loss.casualties), "A body towed aboard inside a container must leave the loss registry immediately.")
+	TEST_ASSERT_NULL(console.ui_data(null)["rescue_bearing"], "Recovery must withdraw the old directions before the next measurement.")
+	navigation.next_scan = world.time
+	TEST_ASSERT(navigation.scan_sector(), "The ship must be able to check the silent signal while the passage is still open.")
+	bearing = console.ui_data(null)["rescue_bearing"]
+	TEST_ASSERT(bearing?["contact_id"] == number && !bearing["exit"] && findtext(bearing["route"], "Пеленг потерян"), "The remembered contact must report the loss of the local signal without retaining the old exit.")
+	body_fix = navigation.ship_sensor_observation(WEAKREF(body))
+	body_fix["seen"] = world.time - 5 MINUTES
+	TEST_ASSERT_NULL(console.ui_data(null)["rescue_bearing"], "The rescue reading must disappear with an expired contact.")
 	TEST_ASSERT(!navigation.approach_biosignature(number), "An earlier measurement must not target the rescued passenger.")
 	TEST_ASSERT(loss.busy() && navigation.docked == target && navigation.connection.active, "Recovery must keep the occupied rescue passage available for the crew.")
 	TEST_ASSERT(!length(loss.casualties) && loss.busy(), "An occupied passage must hold its now empty level against reuse.")

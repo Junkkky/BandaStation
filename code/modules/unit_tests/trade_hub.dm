@@ -379,7 +379,7 @@
 	TEST_ASSERT_EQUAL(cargo_account.account_balance, 1400, "A duplicate submission paid twice.")
 	TEST_ASSERT_EQUAL(offered_goods.amount, 5, "A duplicate submission consumed excess goods.")
 
-/** A real scheduled batch pauses without power, then replenishes only its local group up to capacity. */
+/** A real scheduled batch pauses without power, then replenishes the whole local stock up to capacity. */
 /datum/unit_test/trade_hub/restock_timer
 
 /datum/unit_test/trade_hub/restock_timer/Run()
@@ -409,7 +409,7 @@
 	deadline = world.time + 5 SECONDS
 	UNTIL(core.stock[/datum/supply_pack/engineering/tools] == 9 || world.time >= deadline)
 	TEST_ASSERT_EQUAL(core.stock[/datum/supply_pack/engineering/tools], 9, "The due batch did not replenish after power returned, or exceeded capacity.")
-	TEST_ASSERT_EQUAL(core.stock[/datum/supply_pack/engineering/power], 1, "Iron replenished the unrelated electronics group.")
+	TEST_ASSERT_EQUAL(core.stock[/datum/supply_pack/engineering/power], 3, "The due batch did not replenish electronics alongside tools.")
 	TEST_ASSERT_EQUAL(other_core.stock[/datum/supply_pack/engineering/tools], 3, "A delivery replenished another core's inventory.")
 	TEST_ASSERT_EQUAL(request.delivered, 0, "The completed batch did not reopen acceptance.")
 	TEST_ASSERT_EQUAL(request.remaining, 40, "Replenishment restored exhausted demand.")
@@ -421,7 +421,7 @@
 	deadline = world.time + 5 SECONDS
 	UNTIL(core.stock[/datum/supply_pack/engineering/tools] == 4 || world.time >= deadline)
 	TEST_ASSERT_EQUAL(core.stock[/datum/supply_pack/engineering/tools], 4, "The live timer did not replenish a continuously powered core exactly once.")
-	TEST_ASSERT_EQUAL(core.stock[/datum/supply_pack/engineering/power], 1, "The live timer replenished an unrelated group.")
+	TEST_ASSERT_EQUAL(core.stock[/datum/supply_pack/engineering/power], 5, "The live timer did not replenish electronics exactly once.")
 	TEST_ASSERT_EQUAL(other_core.stock[/datum/supply_pack/engineering/tools], 3, "The live timer replenished another core.")
 	TEST_ASSERT_EQUAL(request.remaining, 20, "The next batch did not preserve the finite quota.")
 	TEST_ASSERT_EQUAL(cargo_account.account_balance, 1800, "The next batch was not paid exactly once.")
@@ -474,7 +474,7 @@
 			request_items[request.item_type] = TRUE
 		for(var/pack_id in hub.stock)
 			assigned_ids[pack_id] = TRUE
-			TEST_ASSERT(hub.groups[pack_id] in request_groups, "[hub.type] cannot replenish the assigned offer [pack_id].")
+			TEST_ASSERT(hub.groups[pack_id] in request_groups, "[hub.type] has no active demand in the catalogue group for [pack_id].")
 
 	// The normal cargo console, rather than the hub's classifier, supplies the visibility oracle.
 	var/obj/machinery/computer/cargo/cargo_console = allocate(/obj/machinery/computer/cargo)
@@ -846,7 +846,7 @@
 		var/deadline = world.time + 5 SECONDS
 		UNTIL(expired.renew_at || world.time >= deadline)
 		TEST_ASSERT(expired.renew_at > world.time, "The last parallel batch did not reach its renewal cooldown.")
-		TEST_ASSERT_EQUAL(hub.stock[stock_type], expected_stock, "The final parallel batch did not replenish its group exactly once.")
+		TEST_ASSERT_EQUAL(hub.stock[stock_type], expected_stock, "The final parallel batch did not replenish the offer exactly once.")
 		deadline = expired.renew_at + 5 SECONDS
 		UNTIL(QDELETED(expired) || world.time >= deadline)
 		TEST_ASSERT(QDELETED(expired), "The exhausted parallel quota did not rotate through its real timer.")
@@ -1141,6 +1141,95 @@
 	terminal.ui_act("buy", list("id" = "[pack.id]", "payment" = "cargo"), ui)
 	TEST_ASSERT(terminal.ui_data(operator)["receipt"]["success"], "A station cargo technician could not place a funded order.")
 	TEST_ASSERT_EQUAL(cargo_account.account_balance, station_price, "The station order should debit cargo by the quoted price.")
+
+/// Personal cash buys usable weapons at an external hub only after its standing requirement is met.
+/datum/unit_test/trade_hub/external_weapon_cash/Run()
+	var/obj/machinery/computer/trade_hub/terminal = create_terminal(core)
+	var/mob/living/carbon/human/buyer = allocate(/mob/living/carbon/human/consistent, get_turf(input_pad))
+	buyer.mind_initialize()
+	buyer.mind.set_assigned_role(SSjob.get_job_type(/datum/job/cargo_technician))
+	var/datum/tgui/ui = create_session(buyer, terminal)
+	var/obj/item/holochip/wallet = allocate(/obj/item/holochip, get_turf(buyer), 50000)
+	TEST_ASSERT(buyer.put_in_active_hand(wallet), "The operator could not hold their cash.")
+	var/balance = 50000
+	cargo_account.account_balance = balance
+	var/ammo_id = /datum/supply_pack/security/armory/ship_ammunition/light
+	var/list/ammo_order = list("id" = "[ammo_id]", "payment" = "cash")
+	var/datum/stationtrauma_overmap_sector/space/sector = allocate(/datum/stationtrauma_overmap_sector/space)
+	sector.trade_outpost_names = list("[core.z]" = core.name)
+	TEST_ASSERT(sector.refresh_trade_report(), "Could not collect the sector stock report.")
+	core.nt_reputation = 34
+	var/list/hub_report = find_row(sector.trade_report_for(buyer), REF(core))
+	TEST_ASSERT_NULL(find_row(hub_report["offers"], ammo_id), "The sector report revealed ammunition below the threshold.")
+	TEST_ASSERT_NULL(find_entry(terminal, ammo_id, user = buyer), "The external hub quoted ammunition below its standing threshold.")
+	var/stock_before = core.stock[ammo_id]
+	terminal.ui_act("buy", ammo_order, ui)
+	TEST_ASSERT(!terminal.ui_data(buyer)["receipt"]["success"], "A direct cash order bypassed the standing threshold.")
+	core.nt_reputation = 35
+	hub_report = find_row(sector.trade_report_for(buyer), REF(core))
+	terminal.ui_act("buy", list("id" = "[ammo_id]", "payment" = "cargo"), ui)
+	TEST_ASSERT(!terminal.ui_data(buyer)["receipt"]["success"], "Standing alone granted access to the station budget.")
+	TEST_ASSERT_EQUAL(core.stock[ammo_id], stock_before, "A declined order consumed stock.")
+	TEST_ASSERT_EQUAL(wallet.credits, 50000, "A declined order spent personal cash.")
+	TEST_ASSERT_NULL(locate(/obj/structure/closet/crate) in get_turf(output_pad), "A declined order issued a crate.")
+
+	var/list/purchases = list(
+		/datum/supply_pack/security/armory/laser = /obj/item/gun/energy/laser,
+		/datum/supply_pack/security/armory/ship_ammunition/light = /obj/item/stack/stationtrauma_autocannon_shell/full,
+	)
+	for(var/pack_type, item_type in purchases)
+		var/list/offer = find_entry(terminal, pack_type, user = buyer)
+		TEST_ASSERT(offer?["cash_allowed"] && offer["price"] > 0, "The external hub did not quote [pack_type] for cash at the threshold.")
+		var/list/sector_offer = find_row(hub_report["offers"], pack_type)
+		TEST_ASSERT_EQUAL(sector_offer?["price"], offer["price"], "The cached sector report and terminal disagreed on the cash offer.")
+		var/cash_before = wallet.credits
+		terminal.ui_act("buy", list("id" = "[pack_type]", "payment" = "cash"), ui)
+		TEST_ASSERT(terminal.ui_data(buyer)["receipt"]["success"], "The funded cash order for [pack_type] failed without an ID.")
+		TEST_ASSERT_EQUAL(wallet.credits, cash_before - offer["price"], "The cash charge differed from the quote.")
+		var/obj/structure/closet/crate/delivery = locate() in get_turf(output_pad)
+		TEST_ASSERT_NOTNULL(delivery, "The external hub did not issue [pack_type].")
+		TEST_ASSERT(delivery.open(buyer, special_effects = FALSE), "The buyer could not open [pack_type] without an ID.")
+		TEST_ASSERT_NOTNULL(locate(item_type) in get_turf(output_pad), "Opening the paid crate did not release [item_type].")
+		delivery.close(buyer)
+		qdel(delivery)
+	TEST_ASSERT_EQUAL(cargo_account.account_balance, balance, "Cash sales or declined orders charged cargo.")
+
+	var/obj/item/card/id/advanced/card = allocate(/obj/item/card/id/advanced)
+	card.set_access(list(ACCESS_CARGO), FORCE_ADD_ALL)
+	TEST_ASSERT(buyer.put_in_inactive_hand(card), "Could not present cargo credentials.")
+	var/list/budget_quote = find_entry(terminal, ammo_id, user = buyer)
+	terminal.ui_act("buy", list("id" = "[ammo_id]", "payment" = "cargo"), ui)
+	TEST_ASSERT(terminal.ui_data(buyer)["receipt"]["success"], "A funded cargo order with credentials failed.")
+	TEST_ASSERT_EQUAL(cargo_account.account_balance, balance - budget_quote["price"], "A cargo order did not charge its quoted price.")
+	var/obj/structure/closet/crate/secured = locate() in get_turf(output_pad)
+	TEST_ASSERT(secured?.locked && !secured.allowed(buyer), "Paying from the cargo budget removed the armory lock.")
+
+/// The corporate armory and ordinary external security gear still require credentials for personal cash.
+/datum/unit_test/trade_hub/cash_id_restrictions/Run()
+	var/mob/living/carbon/human/buyer = allocate(/mob/living/carbon/human/consistent, get_turf(input_pad))
+	buyer.mind_initialize()
+	buyer.mind.set_assigned_role(SSjob.get_job_type(/datum/job/cargo_technician))
+	var/obj/item/holochip/wallet = allocate(/obj/item/holochip, get_turf(buyer), 50000)
+	TEST_ASSERT(buyer.put_in_active_hand(wallet), "The operator could not hold their cash.")
+	var/list/restricted = list(
+		/obj/machinery/trade_hub_core/corporate = /datum/supply_pack/security/armory/laser,
+		/obj/machinery/trade_hub_core/security = /datum/supply_pack/security/armor,
+	)
+	for(var/hub_type, pack_type in restricted)
+		var/obj/machinery/trade_hub_core/supplier = allocate(hub_type)
+		supplier.hub_id = "[hub_type]_[REF(src)]"
+		input_pad.hub_id = supplier.hub_id
+		output_pad.hub_id = supplier.hub_id
+		var/obj/machinery/computer/trade_hub/terminal = create_terminal(supplier)
+		var/datum/tgui/ui = create_session(buyer, terminal)
+		TEST_ASSERT_NULL(find_entry(terminal, pack_type, user = buyer), "[supplier.name] advertised [pack_type] for cash without credentials.")
+		var/stock_before = supplier.stock[pack_type]
+		TEST_ASSERT(stock_before > 0, "[supplier.name] must actually stock [pack_type].")
+		terminal.ui_act("buy", list("id" = "[pack_type]", "payment" = "cash"), ui)
+		TEST_ASSERT(!terminal.ui_data(buyer)["receipt"]["success"], "[supplier.name] accepted the restricted personal order.")
+		TEST_ASSERT_EQUAL(supplier.stock[pack_type], stock_before, "A declined personal order consumed stock.")
+		TEST_ASSERT_EQUAL(wallet.credits, 50000, "A declined personal order consumed cash.")
+		TEST_ASSERT_NULL(locate(/obj/structure/closet/crate) in get_turf(output_pad), "A declined personal order issued a crate.")
 
 /** A visitor pays with banknotes, receives change and cannot charge cargo or order restricted goods. */
 /datum/unit_test/trade_hub/cash_purchase/Run()
