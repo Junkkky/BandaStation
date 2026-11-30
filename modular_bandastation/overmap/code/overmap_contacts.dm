@@ -88,12 +88,31 @@
 /datum/stationtrauma_overmap/proc/radar_visual_contact(distance_squared)
 	return FALSE
 
+/** Environment does not hide the target from this observer; nebulae and cold quiet hulls override it. */
+/datum/stationtrauma_overmap/proc/radar_environment_visible(datum/stationtrauma_overmap/target, distance_squared)
+	var/datum/stationtrauma_overmap_sector/space/space_sector = sector
+	if(!istype(space_sector))
+		return TRUE
+	if(target.radar_visual_contact(distance_squared))
+		return TRUE
+	var/target_kind = space_sector.zone_kind_at(target.pos_x, target.pos_y)
+	var/observer_kind = space_sector.zone_kind_at(pos_x, pos_y)
+	if(target_kind == "nebula" || observer_kind == "nebula")
+		return FALSE
+	if(target_kind == "asteroids" || target_kind == "meteors")
+		var/datum/stationtrauma_overmap/space/ship = target
+		if(istype(ship) && ship.radar_quiet_object())
+			return FALSE
+	return TRUE
+
 /** Compare a position against the receiver's hard range limit, masking and the target's signature. */
 /datum/stationtrauma_overmap/proc/radar_sees(datum/stationtrauma_overmap/target, reach, passive)
 	if(reach <= 0 || !radar_target_available(target))
 		return FALSE
 	var/distance_squared = (target.pos_x - pos_x) ** 2 + (target.pos_y - pos_y) ** 2
 	if(distance_squared > reach ** 2)
+		return FALSE
+	if(!radar_environment_visible(target, distance_squared))
 		return FALSE
 	var/visibility = target.radar_visibility()
 	if(visibility == ST_RADAR_HIDDEN)
@@ -145,7 +164,11 @@
 	var/list/previous = ship_observations[id]
 	if(previous && previous["target_ref"] != target_ref)
 		ship_observations -= id
+	var/datum/stationtrauma_overmap/space/ship = other
 	var/list/identity = visibility == ST_RADAR_VISIBLE ? other.transponder_identity() : null
+	var/unknown_object = FALSE
+	if(istype(ship))
+		unknown_object = !identity && ship.radar_quiet_object() && !ship.radar_visual_contact((ship.pos_x - pos_x) ** 2 + (ship.pos_y - pos_y) ** 2)
 	var/is_new = record_contact_observation(id, other.pos_x, other.pos_y, mode, identity)
 	var/list/observation = ship_observations[id]
 	observation["target_ref"] = target_ref
@@ -153,9 +176,9 @@
 	if(sensor_fix && visibility == ST_RADAR_VISIBLE)
 		radar_emissions -= REF(other)
 	observation["visual_only"] = visibility == ST_RADAR_VISUAL_ONLY
-	var/datum/stationtrauma_overmap/space/ship = other
+	observation["unknown_object"] = unknown_object
 	if(istype(ship) && ship.vessel && sensor_fix \
-		&& (identity || ship.radar_visual_contact((ship.pos_x - pos_x) ** 2 + (ship.pos_y - pos_y) ** 2)))
+		&& (identity || ship.radar_visual_contact((ship.pos_x - pos_x) ** 2 + (ship.pos_y - pos_y) ** 2) || (ship.quiet_phase && !unknown_object)))
 		observation["outline"] = ship.vessel.radar_hull_outline()
 		observation["heading"] = ship.course
 	return is_new
@@ -207,6 +230,11 @@
 	var/datum/stationtrauma_overmap/target = sector?.ships[id]
 	if(!sample || world.time - sample["seen"] >= sample["fresh_for"] || !radar_target_available(target))
 		return null
+	if(sample["unknown_object"])
+		return null
+	var/distance_squared = (target.pos_x - pos_x) ** 2 + (target.pos_y - pos_y) ** 2
+	if(!radar_environment_visible(target, distance_squared))
+		return null
 	var/visibility = target.radar_visibility()
 	if(sample["mode"] == "active")
 		return visibility == ST_RADAR_VISIBLE ? sample : null
@@ -241,6 +269,8 @@
 		var/list/identity = record["identity"]
 		if(identity)
 			echo["identity"] = identity.Copy()
+		if(record["unknown_object"])
+			echo["unknown_object"] = TRUE
 		if(record["outline"])
 			echo["outline"] = record["outline"]
 			echo["heading"] = record["heading"]

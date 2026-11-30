@@ -21,6 +21,7 @@ export type Contact = Position & {
   vy?: number;
   outline?: HullOutline | null;
   heading?: number;
+  unknown_object?: BooleanLike;
   fauna?: { kind: string; name: string; dead: BooleanLike };
   identity?: {
     callsign: string;
@@ -62,7 +63,16 @@ export function contactName(contact: Contact, unknown = 'Неопознанно�
   if (contact.fauna) {
     return `${contact.fauna.name} · ${contact.fauna.dead ? 'мёртв' : 'жив'}`;
   }
-  return contact.identity?.callsign || unknown;
+  if (contact.identity?.callsign) {
+    return contact.identity.callsign;
+  }
+  if (contact.unknown_object) {
+    return 'Неопознанный объект';
+  }
+  if (contact.outline?.length) {
+    return 'Неопознанный корабль';
+  }
+  return unknown;
 }
 
 export type CelestialBody = Position & {

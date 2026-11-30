@@ -95,6 +95,9 @@
 /datum/stationtrauma_overmap/proc/receive_radar_pulse(datum/stationtrauma_overmap/source)
 	if(source == src || !radar_online() || sector != source.sector)
 		return
+	var/datum/stationtrauma_overmap_sector/space/space_sector = sector
+	if(istype(space_sector) && (space_sector.zone_kind_at(pos_x, pos_y) == "nebula" || space_sector.zone_kind_at(source.pos_x, source.pos_y) == "nebula"))
+		return
 	var/reach = radar_emission_range()
 	if((pos_x - source.pos_x) ** 2 + (pos_y - source.pos_y) ** 2 > reach ** 2)
 		return
@@ -169,6 +172,9 @@
 	return active_radar_enabled || (!quiet_phase && !preparing && !relocating && !approach_started && !!radar_power_source())
 
 /datum/stationtrauma_overmap/space/radar_can_emit()
+	var/datum/stationtrauma_overmap_sector/space/space_sector = sector
+	if(istype(space_sector) && space_sector.zone_kind_at(pos_x, pos_y) == "nebula")
+		return FALSE
 	return !quiet_phase && !preparing && !relocating && !approach_started && ..()
 
 /datum/stationtrauma_overmap/space/proc/lock_radar_contact(number)

@@ -57,6 +57,16 @@
 	ship_charts.Cut()
 	QDEL_LIST(zones)
 
+/** Environment category affecting detection at a virtual point; nebulae outrank the scattered-object regions. */
+/datum/stationtrauma_overmap_sector/space/proc/zone_kind_at(px, py)
+	for(var/datum/stationtrauma_overmap_zone/zone as anything in zones)
+		if(zone.kind == "nebula" && (px - zone.pos_x) ** 2 + (py - zone.pos_y) ** 2 <= zone.radius ** 2)
+			return "nebula"
+	for(var/datum/stationtrauma_overmap_zone/zone as anything in zones)
+		if((zone.kind == "asteroids" || zone.kind == "meteors") && (px - zone.pos_x) ** 2 + (py - zone.pos_y) ** 2 <= zone.radius ** 2)
+			return zone.kind
+	return null
+
 /** Epsilon Eridani station sector, sharing the native station map rather than a copy. */
 /datum/stationtrauma_overmap_sector/space/home
 	id = "epsilon_eridani"

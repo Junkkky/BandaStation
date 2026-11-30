@@ -226,3 +226,105 @@
 	gunnery_data = gunnery.ui_data(operator)
 	gunnery_return = gunnery_data["ship_contacts"][1]
 	TEST_ASSERT(!gunnery_return["trackable"] && gunnery_return["x"] == sample["x"], "Only the historical position may survive loss of the fix")
+
+/// Environment regions: nebulae blind distant detection, and scattered objects hide a cold quiet hull.
+/datum/unit_test/overmap_docking/environment_radar
+	parent_type = /datum/unit_test/overmap_docking/ship_pair
+
+/datum/unit_test/overmap_docking/environment_radar/Run()
+	var/datum/stationtrauma_overmap_sector/space/sector = ship_sector
+	sector.zones += new /datum/stationtrauma_overmap_zone("Туманность", "nebula", 0, 400, 200)
+	sector.zones += new /datum/stationtrauma_overmap_zone("Астероиды", "asteroids", 400, 0, 300)
+	var/obj/machinery/computer/stationtrauma_space_navigation/helm = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	helm.connect_to_shuttle(FALSE, ship)
+	helm.set_machine_stat(helm.machine_stat & ~NOPOWER)
+	TEST_ASSERT(navigation.radar_online(), "The observer's helm must supply radar")
+	var/target_id = host_ship.shuttle_id
+	var/reach = navigation.passive_radar_range()
+
+	// Scenario 40-41: a hull inside a nebula is blind to distant radar, active or passive.
+	navigation.pos_x = 0
+	navigation.pos_y = 0
+	host_navigation.pos_x = 0
+	host_navigation.pos_y = 400
+	TEST_ASSERT(!navigation.radar_sees(host_navigation, reach, TRUE), "A hull inside a nebula must evade passive detection beyond visual range")
+	TEST_ASSERT(!navigation.radar_sees(host_navigation, navigation.active_radar_range(), FALSE), "A hull inside a nebula must evade active detection beyond visual range")
+	navigation.pos_x = 0
+	navigation.pos_y = 300
+	TEST_ASSERT(navigation.radar_sees(host_navigation, reach, TRUE), "Visual contact at the nebula edge must still resolve the hull")
+
+	// Scenario 40: an observer inside a nebula loses active radar and distant passive detection.
+	navigation.pos_x = 0
+	navigation.pos_y = 400
+	host_navigation.pos_x = 0
+	host_navigation.pos_y = 100
+	TEST_ASSERT(!navigation.radar_sees(host_navigation, reach, TRUE), "An observer inside a nebula must not detect beyond visual range")
+	TEST_ASSERT(!navigation.radar_can_emit(), "An observer inside a nebula must not run active radar")
+
+	// Scenario 40: a pulse from inside a nebula never reaches an outside observer.
+	navigation.pos_x = 0
+	navigation.pos_y = 0
+	host_navigation.pos_x = 0
+	host_navigation.pos_y = 400
+	host_navigation.emit_radar_pulse()
+	TEST_ASSERT(!length(navigation.radar_emission_data()), "A pulse from inside a nebula must not reach an outside observer")
+
+	// Scenario 38: a cold quiet hull with engines off vanishes among asteroids.
+	navigation.pos_x = 0
+	navigation.pos_y = 0
+	host_navigation.pos_x = 400
+	host_navigation.pos_y = 0
+	host_navigation.quiet_phase = "quiet"
+	host_ship.engines_running = FALSE
+	host_navigation.radar_thermal_return = 0
+	TEST_ASSERT(!navigation.radar_sees(host_navigation, reach, TRUE), "A cold quiet hull in an asteroid field must vanish from passive radar")
+	TEST_ASSERT(!navigation.radar_sees(host_navigation, navigation.active_radar_range(), FALSE), "A cold quiet hull in an asteroid field must vanish from active radar")
+	host_navigation.pos_x = 140
+	TEST_ASSERT(navigation.radar_sees(host_navigation, reach, TRUE), "Visual contact must still reveal a cold quiet hull among asteroids")
+
+	// Scenario 38: an ordinary (non-quiet) hull stays on radar in the same field.
+	host_navigation.quiet_phase = null
+	host_navigation.pos_x = 400
+	TEST_ASSERT(navigation.radar_sees(host_navigation, reach, TRUE), "An ordinary hull in an asteroid field must stay on radar")
+
+	// Scenario 37: in open space a cold quiet hull reads as an unknown object.
+	host_navigation.pos_x = 0
+	host_navigation.pos_y = -300
+	host_navigation.quiet_phase = "quiet"
+	host_ship.engines_running = FALSE
+	host_navigation.radar_thermal_return = 0
+	navigation.ship_observations.Cut()
+	navigation.listen()
+	var/list/quiet_contact = navigation.ship_observations[target_id]
+	TEST_ASSERT(quiet_contact, "A cold quiet hull must still leave a contact echo")
+	TEST_ASSERT(quiet_contact["unknown_object"], "A cold quiet hull must read as an unknown object")
+	TEST_ASSERT(!quiet_contact["outline"] && !quiet_contact["identity"], "An unknown object must not reveal hull or transponder")
+	TEST_ASSERT(!navigation.lock_radar_contact(quiet_contact["id"]), "An unknown object must not be lockable as a ship")
+
+	// Scenario 37: a small thrust order reclassifies it as an unknown ship.
+	host_ship.engines_running = TRUE
+	host_navigation.helm_engaged = TRUE
+	host_navigation.throttle = 15
+	navigation.ship_observations.Cut()
+	navigation.listen()
+	var/list/quiet_ship = navigation.ship_observations[target_id]
+	TEST_ASSERT(quiet_ship && !quiet_ship["unknown_object"] && quiet_ship["outline"], "A moving quiet hull must read as an unknown ship with a hull outline")
+	TEST_ASSERT(navigation.lock_radar_contact(quiet_ship["id"]), "An unknown ship must be lockable")
+
+	// Scenario 37: residual core heat alone also reclassifies a stopped hull.
+	host_ship.engines_running = FALSE
+	host_navigation.throttle = 0
+	host_navigation.radar_thermal_return = 0.2
+	navigation.ship_observations.Cut()
+	navigation.listen()
+	var/list/hot_ship = navigation.ship_observations[target_id]
+	TEST_ASSERT(hot_ship && !hot_ship["unknown_object"] && hot_ship["outline"], "Residual heat alone must reclassify a quiet hull as a ship")
+
+	// Scenario 37: visual contact reveals the cold quiet hull's outline.
+	host_navigation.radar_thermal_return = 0
+	host_navigation.pos_x = 0
+	host_navigation.pos_y = -140
+	navigation.ship_observations.Cut()
+	navigation.listen()
+	var/list/visual_ship = navigation.ship_observations[target_id]
+	TEST_ASSERT(visual_ship && visual_ship["outline"] && !visual_ship["unknown_object"], "Visual contact must reveal the quiet hull's outline as a ship")

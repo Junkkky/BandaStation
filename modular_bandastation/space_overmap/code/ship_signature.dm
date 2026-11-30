@@ -19,6 +19,8 @@
 #define ST_RADAR_SHIELD_RETURN 0.12
 #define ST_RADAR_PULSE_RETURN 0.10
 #define ST_RADAR_SHOT_RETURN 0.10
+/// Active thermal/EM signature below which a quiet-running hull reads only as an unknown object, not a ship.
+#define ST_RADAR_QUIET_OBJECT_HEAT 0.12
 
 /datum/stationtrauma_overmap/space
 	/// Cached cold hull return.
@@ -83,6 +85,14 @@
 /datum/stationtrauma_overmap/space/radar_visual_contact(distance_squared)
 	return distance_squared <= ST_SPACE_DOCK_RANGE ** 2
 
+/** A cold, unmoving hull in quiet running hides its own outline: an unknown object, not yet a ship. */
+/datum/stationtrauma_overmap/space/proc/radar_quiet_object()
+	if(quiet_phase != "quiet" || radar_thermal_return >= ST_RADAR_QUIET_OBJECT_HEAT)
+		return FALSE
+	if(vessel?.engines_running && commanded_thrust() > 0)
+		return FALSE
+	return TRUE
+
 #undef ST_RADAR_SMALL_HULL_RETURN
 #undef ST_RADAR_MEDIUM_HULL_RETURN
 #undef ST_RADAR_CAPITAL_HULL_RETURN
@@ -97,3 +107,4 @@
 #undef ST_RADAR_SHIELD_RETURN
 #undef ST_RADAR_PULSE_RETURN
 #undef ST_RADAR_SHOT_RETURN
+#undef ST_RADAR_QUIET_OBJECT_HEAT
