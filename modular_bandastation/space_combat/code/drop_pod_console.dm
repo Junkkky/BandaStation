@@ -43,7 +43,7 @@
 	var/datum/stationtrauma_overmap/space/map = vessel?.overmap
 	if(QDELETED(map))
 		return list()
-	var/list/data = map.navigation_chart_data()
+	var/list/data = map.navigation_chart_data(include_weapon_effects = FALSE)
 	data["launch_ready"] = map.kinetic_flight_ready()
 	data["launch_range"] = ST_DROP_POD_RANGE
 	var/list/drop_sites = list()
