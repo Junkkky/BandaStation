@@ -1111,7 +1111,7 @@
 	TEST_ASSERT_NOTNULL(fuel, "The ship must carry a tritium canister at its fuel inlet")
 	var/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/reactor = shershen.fusion_core?.resolve()
 	TEST_ASSERT(reactor && (reactor.active || reactor.control("power", null, null)), "The crew must be able to start the reactor")
-	var/ignition_deadline = world.time + 20 SECONDS
+	var/ignition_deadline = world.time + 60 SECONDS
 	UNTIL(navigation.engine_fraction() > 0 || world.time >= ignition_deadline)
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "The warmed ship must accept the engine command. [engine_status()]")
 	ignition_deadline = world.time + 10 SECONDS

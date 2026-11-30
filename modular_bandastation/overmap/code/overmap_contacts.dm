@@ -70,21 +70,41 @@
 
 /** Sensor returns do not identify a target until a transponder answers. */
 /datum/stationtrauma_overmap/proc/radar_visibility()
+	return ST_RADAR_VISIBLE
+
+/** Fraction of the receiver's maximum range that this target's signature can reach. */
+/datum/stationtrauma_overmap/proc/radar_signature()
 	return 1
 
 /** A powered observer can use its most recent passive or active fix. */
 /datum/stationtrauma_overmap/proc/radar_online()
 	return is_operational()
 
-/** Compare a position against this receiver's range and the target's masking. */
+/** Whether the target is in this observer's sector and exposed to observation. */
+/datum/stationtrauma_overmap/proc/radar_target_available(datum/stationtrauma_overmap/target)
+	return !QDELETED(target) && target != src && target.sector == sector && target.is_operational() && target.sensor_observable()
+
+/** Whether this object's outline can be discerned at the given squared separation. */
+/datum/stationtrauma_overmap/proc/radar_visual_contact(distance_squared)
+	return FALSE
+
+/** Compare a position against the receiver's hard range limit, masking and the target's signature. */
 /datum/stationtrauma_overmap/proc/radar_sees(datum/stationtrauma_overmap/target, reach, passive)
-	if(QDELETED(target) || target == src || target.sector != sector || !target.is_operational() || !target.sensor_observable())
+	if(reach <= 0 || !radar_target_available(target))
+		return FALSE
+	var/distance_squared = (target.pos_x - pos_x) ** 2 + (target.pos_y - pos_y) ** 2
+	if(distance_squared > reach ** 2)
 		return FALSE
 	var/visibility = target.radar_visibility()
-	if(!passive && visibility < 1)
+	if(visibility == ST_RADAR_HIDDEN)
 		return FALSE
-	reach *= visibility
-	return reach > 0 && (target.pos_x - pos_x) ** 2 + (target.pos_y - pos_y) ** 2 <= reach ** 2
+	var/visual_contact = target.radar_visual_contact(distance_squared)
+	if(visibility == ST_RADAR_VISUAL_ONLY)
+		return passive && visual_contact
+	if(visual_contact)
+		return TRUE
+	var/effective_range = reach * clamp(target.radar_signature(), 0, 1)
+	return effective_range > 0 && distance_squared <= effective_range ** 2
 
 /** Measurements retain sampled motion and copied registration, never live target references. */
 /datum/stationtrauma_overmap/proc/observe_ships(reach, passive = FALSE)
@@ -97,21 +117,48 @@
 			found += record_ship_observation(id, other, passive ? "passive" : "active")
 	return found
 
+/** Whether a sampled return can remain on the chart, including its historical position. */
+/datum/stationtrauma_overmap/proc/has_contact_observation(id, list/record)
+	if(!record || world.time - record["seen"] >= ST_NAV_SHIP_MEMORY)
+		return FALSE
+	if(record["fauna"])
+		return TRUE
+	var/datum/weakref/target_ref = record["target_ref"]
+	var/datum/stationtrauma_overmap/target = sector?.ships[id]
+	return !QDELETED(target) && target_ref?.resolve() == target && target.radar_visibility() != ST_RADAR_HIDDEN
+
 /** Last unexpired sensor fix. A radio packet alone cannot acquire or maintain a track. */
 /datum/stationtrauma_overmap/proc/ship_sensor_observation(id)
 	var/list/record = ship_observations[id]
 	if(record && record["mode"] != "active" && record["mode"] != "passive")
 		record = record["sensor_sample"]
-	if(!record || !sector?.ships[id] || world.time - record["seen"] >= ST_NAV_SHIP_MEMORY)
-		return null
-	return record
+	return has_contact_observation(id, record) ? record : null
 
 /** Record a sensor or radio observation under its crew-local contact number. */
 /datum/stationtrauma_overmap/proc/record_ship_observation(id, datum/stationtrauma_overmap/other, mode)
-	if(QDELETED(other) || !sector || other == src || sector.ships[id] != other || !other.radar_visibility())
+	if(QDELETED(other) || !sector || other == src || sector.ships[id] != other)
 		return 0
-	var/list/identity = other.radar_visibility() == 1 ? other.transponder_identity() : null
-	return record_contact_observation(id, other.pos_x, other.pos_y, mode, identity)
+	var/visibility = other.radar_visibility()
+	if(visibility == ST_RADAR_HIDDEN)
+		return 0
+	var/datum/weakref/target_ref = WEAKREF(other)
+	var/list/previous = ship_observations[id]
+	if(previous && previous["target_ref"] != target_ref)
+		ship_observations -= id
+	var/list/identity = visibility == ST_RADAR_VISIBLE ? other.transponder_identity() : null
+	var/is_new = record_contact_observation(id, other.pos_x, other.pos_y, mode, identity)
+	var/list/observation = ship_observations[id]
+	observation["target_ref"] = target_ref
+	var/sensor_fix = mode == "active" || mode == "passive"
+	if(sensor_fix && visibility == ST_RADAR_VISIBLE)
+		radar_emissions -= REF(other)
+	observation["visual_only"] = visibility == ST_RADAR_VISUAL_ONLY
+	var/datum/stationtrauma_overmap/space/ship = other
+	if(istype(ship) && ship.vessel && sensor_fix \
+		&& (identity || ship.radar_visual_contact((ship.pos_x - pos_x) ** 2 + (ship.pos_y - pos_y) ** 2)))
+		observation["outline"] = ship.vessel.radar_hull_outline()
+		observation["heading"] = ship.course
+	return is_new
 
 /** Store a sampled position under the crew's contact number, independent of what produced the echo. */
 /datum/stationtrauma_overmap/proc/record_contact_observation(id, sample_x, sample_y, mode, list/identity, list/fauna)
@@ -124,7 +171,13 @@
 	else
 		next_contact_number++
 		number = next_contact_number
-	var/list/observation = list("id" = number, "x" = sample_x, "y" = sample_y, "seen" = world.time, "mode" = mode)
+	var/fresh_for = 0
+	switch(mode)
+		if("active")
+			fresh_for = ST_RADAR_ACTIVE_FIX
+		if("passive")
+			fresh_for = ST_RADAR_REFRESH * 2
+	var/list/observation = list("id" = number, "x" = sample_x, "y" = sample_y, "seen" = world.time, "mode" = mode, "fresh_for" = fresh_for)
 	if(previous)
 		if(mode != "active" && mode != "passive")
 			if(previous["mode"] == "active" || previous["mode"] == "passive")
@@ -148,14 +201,17 @@
 
 /** Find the recorded fix that is still valid for a combat track. */
 /datum/stationtrauma_overmap/proc/radar_track(id, online = radar_online())
+	if(!online)
+		return null
 	var/list/sample = ship_sensor_observation(id)
 	var/datum/stationtrauma_overmap/target = sector?.ships[id]
-	if(!sample || QDELETED(target) || !online || !target.is_operational() || !target.sensor_observable())
+	if(!sample || world.time - sample["seen"] >= sample["fresh_for"] || !radar_target_available(target))
 		return null
-	var/age = world.time - sample["seen"]
-	if(radar_sees(target, passive_radar_range(), TRUE) && age <= ST_RADAR_REFRESH * 2)
-		return sample
-	if(sample["mode"] == "active" && age <= ST_RADAR_ACTIVE_FIX && target.radar_visibility() == 1)
+	var/visibility = target.radar_visibility()
+	if(sample["mode"] == "active")
+		return visibility == ST_RADAR_VISIBLE ? sample : null
+	if(radar_sees(target, passive_radar_range(), TRUE) \
+		&& (visibility == ST_RADAR_VISIBLE || sample["visual_only"]))
 		return sample
 	return null
 
@@ -163,9 +219,7 @@
 /datum/stationtrauma_overmap/proc/prune_radar_contacts()
 	for(var/index = length(ship_observations), index >= 1, index--)
 		var/id = ship_observations[index]
-		var/list/record = ship_observations[id]
-		var/datum/stationtrauma_overmap/target = sector?.ships[id]
-		if(world.time - record["seen"] >= ST_NAV_SHIP_MEMORY || (!record["fauna"] && (QDELETED(target) || !target.radar_visibility())))
+		if(!has_contact_observation(id, ship_observations[id]))
 			ship_observations -= id
 
 /** Publish copies of recorded data and current tracking eligibility. */
@@ -175,10 +229,9 @@
 	for(var/index = length(ship_observations), index >= 1, index--)
 		var/id = ship_observations[index]
 		var/list/record = ship_observations[id]
-		var/age = world.time - record["seen"]
-		var/datum/stationtrauma_overmap/target = sector?.ships[id]
-		if(age >= ST_NAV_SHIP_MEMORY || (!record["fauna"] && (QDELETED(target) || !target.radar_visibility())))
+		if(!has_contact_observation(id, record))
 			continue
+		var/age = world.time - record["seen"]
 		var/list/echo = list("id" = record["id"], "x" = record["x"], "y" = record["y"], "age" = age / (1 SECONDS), "mode" = record["mode"], "trackable" = !!radar_track(id, online))
 		if(!isnull(record["vx"]))
 			echo["vx"] = record["vx"]
@@ -188,5 +241,8 @@
 		var/list/identity = record["identity"]
 		if(identity)
 			echo["identity"] = identity.Copy()
+		if(record["outline"])
+			echo["outline"] = record["outline"]
+			echo["heading"] = record["heading"]
 		observations += list(echo)
 	return observations

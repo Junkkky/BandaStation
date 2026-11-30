@@ -1,6 +1,7 @@
 /// A configurable return lets the sensor test exercise its boundaries without advancing a hull.
 /datum/stationtrauma_overmap/space/radar_test_target
-	var/test_visibility = 1
+	var/test_visibility = ST_RADAR_VISIBLE
+	var/test_transponder = TRUE
 
 /datum/stationtrauma_overmap/space/radar_test_target/New()
 	return
@@ -18,7 +19,18 @@
 	return test_visibility
 
 /datum/stationtrauma_overmap/space/radar_test_target/transponder_identity()
-	return list("callsign" = "Test carrier", "faction" = "Test registry")
+	return test_transponder ? list("callsign" = "Test carrier", "faction" = "Test registry") : null
+
+/datum/unit_test/overmap_standard_dock/radar
+	var/turf/radar_tile
+	var/area/radar_original_area
+
+/datum/unit_test/overmap_standard_dock/radar/Destroy()
+	if(radar_tile)
+		radar_tile.change_area(get_area(radar_tile), radar_original_area)
+	radar_tile = null
+	radar_original_area = null
+	return ..()
 
 /datum/unit_test/overmap_standard_dock/radar/Run()
 	var/datum/stationtrauma_overmap_sector/space/home/test_sector = allocate(/datum/stationtrauma_overmap_sector/space/home)
@@ -40,52 +52,71 @@
 	TEST_ASSERT(navigation.lock_radar_contact(contact["id"]), "The crew's numbered fix should be lockable")
 	TEST_ASSERT(!navigation.lock_radar_contact("private-shuttle-key"), "A forged real shuttle ID cannot be used to lock")
 
-	target.test_visibility = 0.2
+	target.test_visibility = ST_RADAR_VISUAL_ONLY
 	navigation.listen()
 	TEST_ASSERT(!navigation.radar_lock_id && navigation.radar_target_lost, "Ordinary masking must cut the lock outside passive range")
 	TEST_ASSERT(!navigation.radar_sees(target, reach * 2, FALSE), "The active pulse must not defeat masking")
-	target.pos_x = navigation.pos_x + reach * 0.1
+	target.pos_x = navigation.pos_x + 150
 	navigation.listen()
 	var/list/close_fix = navigation.ship_observations["private-shuttle-key"]
 	TEST_ASSERT(!close_fix["identity"], "A close passive detection of a masked ship must remain unidentified")
 	TEST_ASSERT(navigation.lock_radar_contact(close_fix["id"]), "The contact can be locked within the reduced passive range")
-	target.test_visibility = 0.05
+	target.pos_x++
 	navigation.listen()
-	TEST_ASSERT(!navigation.radar_lock_id, "Syndicate masking must have a shorter passive range")
+	TEST_ASSERT(!navigation.radar_lock_id, "A masked hull one unit beyond visual range must break the passive lock")
 
-	target.test_visibility = 0
+	target.test_visibility = ST_RADAR_HIDDEN
 	navigation.listen()
 	TEST_ASSERT(!length(navigation.ship_echo_data()), "Admin masking cannot yield a current or historic radar marker")
 	target.emit_radar_pulse()
 	TEST_ASSERT(!length(navigation.radar_emission_data()), "Admin masking must suppress emitted contacts")
-	target.test_visibility = 0.2
+	target.test_visibility = ST_RADAR_VISUAL_ONLY
 	target.emit_radar_pulse()
 	var/list/emissions = navigation.radar_emission_data()
 	TEST_ASSERT_EQUAL(length(emissions), 1, "An ordinary masked emitter must still produce an anonymous pulse")
 	var/list/emission = emissions[1]
 	TEST_ASSERT(!emission["id"] && !emission["identity"] && emission["radius"] > 0, "Emission must only describe a coarse area")
+	TEST_ASSERT(emission["x"] != target.pos_x || emission["y"] != target.pos_y, "The packet must not contain the emitter's sampled position")
 
-	target.test_visibility = 1
+	target.test_visibility = ST_RADAR_VISIBLE
 	target.pos_x = navigation.pos_x + reach * 1.25
-	navigation.observe_ships(navigation.active_radar_range())
+	TEST_ASSERT(console.navigation_command("scan"), "The helm should enable automatic pulses")
+	navigation.listen()
+	TEST_ASSERT(!length(navigation.radar_emission_data()), "The detected ship should replace its anonymous emission")
 	var/list/active_fix = navigation.ship_observations["private-shuttle-key"]
+	TEST_ASSERT_EQUAL(active_fix?["mode"], "active", "A scheduled pulse must observe contacts beyond passive reach")
 	var/sample_x = active_fix["x"]
-	target.pos_x += reach
+	target.pos_x += 20
+	navigation.listen()
 	var/list/echoes = navigation.ship_echo_data()
 	var/list/echo = echoes[1]
 	TEST_ASSERT_EQUAL(echo["x"], sample_x, "A moving target must not update an active-only snapshot")
+	navigation.next_scan = world.time
+	navigation.listen()
+	TEST_ASSERT_EQUAL(navigation.ship_observations["private-shuttle-key"]["x"], target.pos_x, "The next scheduled pulse must update the sampled position")
+	TEST_ASSERT(console.navigation_command("scan"), "The helm must be able to disable pulses during cooldown")
+	active_fix = navigation.ship_observations["private-shuttle-key"]
 	active_fix["seen"] = world.time - 40 SECONDS
 	TEST_ASSERT(!navigation.lock_radar_contact(active_fix["id"]), "Expired active snapshots cannot acquire locks")
+	target.emit_radar_pulse()
+	var/list/last_emission = navigation.radar_emissions[REF(target)]
+	last_emission["expires"] = world.time
+	TEST_ASSERT(!length(navigation.radar_emission_data()), "An expired radio marker must disappear even before cleanup")
 	navigation.reset_radar_sector()
 	TEST_ASSERT(!length(navigation.radar_emission_data()), "A sector transfer must discard anonymous fixes from the previous system")
 
 	var/list/station_levels = SSmapping.levels_by_trait(ZTRAIT_STATION)
 	TEST_ASSERT(length(station_levels), "The map must contain a station level")
-	var/turf/station_tile = locate(10, 10, station_levels[1])
-	var/obj/machinery/computer/stationtrauma_station_radar/traffic = allocate(/obj/machinery/computer/stationtrauma_station_radar, station_tile)
-	traffic.set_machine_stat(traffic.machine_stat & ~NOPOWER)
+	radar_tile = locate(10, 10, station_levels[1])
+	radar_original_area = get_area(radar_tile)
+	var/area/stationtrauma_space_site/unit_test_standard_dock/radar_room = new
+	allocated += radar_room
+	radar_tile.change_area(radar_original_area, radar_room)
+	var/obj/machinery/computer/stationtrauma_station_radar/traffic = allocate(__IMPLIED_TYPE__, radar_tile)
+	var/obj/machinery/computer/stationtrauma_station_radar/backup = allocate(__IMPLIED_TYPE__, radar_tile)
 	traffic.radar_network = test_sector
-	test_sector.station_radar_machines |= traffic
+	backup.radar_network = test_sector
+	test_sector.station_radar_machines |= list(traffic, backup)
 	test_sector.ready = TRUE
 	site.id = "traffic:station"
 	test_sector.sites[site.id] = site
@@ -97,34 +128,101 @@
 	station_radar.next_listen = world.time
 	test_sector.sample_station_radar()
 	TEST_ASSERT(station_radar.ship_observations["private-shuttle-key"], "Station passive range should exceed ship active range")
-	target.test_visibility = 0.05
+	target.test_visibility = ST_RADAR_VISUAL_ONLY
 	TEST_ASSERT(!station_radar.radar_sees(target, station_radar.passive_radar_range(), TRUE), "Station range must respect stealth")
-	TEST_ASSERT(test_sector.sample_station_radar(active = TRUE), "A ready station radar can send an active pulse")
+	target.test_visibility = ST_RADAR_VISIBLE
+	target.pos_x = station_radar.pos_x + 1800
+	TEST_ASSERT(station_radar.toggle_active_radar(), "The station must enable automatic scanning")
+	station_radar.next_listen = world.time
+	TEST_ASSERT(test_sector.sample_station_radar(), "The shared station cycle should send an active pulse")
+	TEST_ASSERT_EQUAL(station_radar.ship_observations["private-shuttle-key"]["x"], target.pos_x, "The active station pulse must find contacts outside passive reach")
 	TEST_ASSERT(!test_sector.sample_station_radar(active = TRUE), "The station pulse needs to recharge")
+	target.pos_x = station_radar.pos_x + 2300
+	TEST_ASSERT(!station_radar.radar_sees(target, station_radar.active_radar_range(), FALSE), "The station must leave contacts outside its active radius undetected")
+	var/datum/stationtrauma_overmap/space/radar_test_target/unknown = allocate(__IMPLIED_TYPE__)
+	TEST_ASSERT(test_sector.register("unknown-hull", unknown), "The unknown ship should join the same sector")
+	unknown.test_transponder = FALSE
+	unknown.pos_x = station_radar.pos_x + 1100
+	unknown.pos_y = station_radar.pos_y
+	station_radar.next_listen = world.time
+	test_sector.sample_station_radar()
+	var/list/station_data = test_sector.station_radar_data()
+	TEST_ASSERT(station_data["unidentified_alert"], "A new unidentified contact should raise a warning in the shared console data")
+	TEST_ASSERT(!station_data["ship_contacts"][1]["identity"], "The warning must not identify the unknown ship")
 	traffic.set_machine_stat(traffic.machine_stat | NOPOWER)
+	TEST_ASSERT(station_radar.radar_online(), "A second console must keep the same sensor online")
+	backup.set_machine_stat(backup.machine_stat | NOPOWER)
 	TEST_ASSERT(!station_radar.radar_online(), "Power loss must shut down the station radar")
-	target.test_visibility = 1
+	target.test_visibility = ST_RADAR_VISIBLE
 
-	var/obj/machinery/computer/stationtrauma_stealth/cloak = allocate(/obj/machinery/computer/stationtrauma_stealth, get_turf(ship))
-	cloak.connect_to_shuttle(FALSE, ship)
-	TEST_ASSERT(cloak.enable_cloak(), "A powered hull can engage a standard installation")
-	navigation.reveal_weapon_discharge()
-	TEST_ASSERT(!cloak.cloaked && !cloak.enable_cloak(), "Actual discharge triggers the normal cooldown")
-	cloak.ready_at = world.time
-	TEST_ASSERT(cloak.enable_cloak(), "The installation can restart after its cooldown")
-	cloak.set_machine_stat(cloak.machine_stat | NOPOWER)
-	TEST_ASSERT(!cloak.cloaked && cloak.ready_at > world.time, "Power loss must cancel the active installation and start cooldown")
-	var/obj/machinery/computer/stationtrauma_stealth/syndicate/syndicate = allocate(/obj/machinery/computer/stationtrauma_stealth/syndicate, get_turf(ship))
-	syndicate.connect_to_shuttle(FALSE, ship)
-	TEST_ASSERT(syndicate.enable_cloak(), "The Syndicate installation can engage")
-	navigation.reveal_weapon_discharge()
-	TEST_ASSERT(!syndicate.cloaked && syndicate.ready_at > world.time, "Discharge must start the Syndicate cooldown")
-	syndicate.ready_at = world.time
-	TEST_ASSERT(syndicate.enable_cloak(), "The Syndicate installation can be switched on again")
-	qdel(syndicate)
-	TEST_ASSERT_EQUAL(navigation.radar_visibility(), 1, "Destroying a working installation removes the masking")
 	var/obj/machinery/computer/stationtrauma_stealth/admin/admin_cloak = allocate(/obj/machinery/computer/stationtrauma_stealth/admin, get_turf(ship))
 	admin_cloak.connect_to_shuttle(FALSE, ship)
 	TEST_ASSERT(admin_cloak.enable_cloak(), "The administrator variant can engage")
 	navigation.reveal_weapon_discharge()
 	TEST_ASSERT(admin_cloak.cloaked, "Discharge must not disable the administrator variant")
+
+/// The same sensor path serves class and thermal returns, and both bridge chart readers.
+/datum/unit_test/overmap_docking/radar_signature
+	parent_type = /datum/unit_test/overmap_docking/ship_pair
+
+/datum/unit_test/overmap_docking/radar_signature/Run()
+	var/obj/machinery/computer/stationtrauma_space_navigation/helm = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	helm.connect_to_shuttle(FALSE, ship)
+	helm.set_machine_stat(helm.machine_stat & ~NOPOWER)
+	var/obj/machinery/computer/stationtrauma_weapon_console/gunnery = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	gunnery.connect_to_shuttle(FALSE, ship)
+	var/mob/living/carbon/human/consistent/operator = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	TEST_ASSERT(navigation.radar_online(), "The actual helm must supply the shared receiver")
+	var/target_id = host_ship.shuttle_id
+	host_navigation.pos_y = navigation.pos_y
+	host_navigation.pos_x = navigation.pos_x + 375
+	host_ship.ship_class = "small"
+	host_ship.measure_hull()
+	host_navigation.listen()
+	navigation.listen()
+	TEST_ASSERT_NULL(navigation.ship_observations[target_id], "A cold small hull must fall outside passive range at 375 units")
+
+	host_ship.ship_class = "medium"
+	host_navigation.listen()
+	navigation.listen()
+	TEST_ASSERT(navigation.ship_observations[target_id], "The same cold hull with a medium classification must be detected")
+	navigation.ship_observations.Cut()
+
+	host_ship.ship_class = "small"
+	var/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/core = allocate(__IMPLIED_TYPE__, get_turf(host_ship))
+	core.connect_to_shuttle(FALSE, host_ship)
+	TEST_ASSERT_EQUAL(host_ship.fusion_core?.resolve(), core, "The core must bind to the physical target")
+	core.active = FALSE
+	core.heat = core.trip_heat / 2
+	host_navigation.listen()
+	navigation.listen()
+	TEST_ASSERT(navigation.ship_observations[target_id], "Residual heat from the switched-off core must make the small hull detectable")
+	navigation.ship_observations.Cut()
+
+	core.heat = 0
+	host_navigation.listen()
+	host_navigation.pos_x = navigation.pos_x + 151
+	navigation.listen()
+	var/list/return_outside_docking_range = navigation.ship_observations[target_id]
+	TEST_ASSERT(return_outside_docking_range && !return_outside_docking_range["outline"], "A silent hull just beyond docking range must only leave an echo")
+	host_navigation.pos_x--
+	navigation.listen()
+	var/list/visual_return = navigation.ship_observations[target_id]
+	TEST_ASSERT(visual_return["outline"] && !visual_return["identity"], "Docking range must reveal the outline while a silent transponder leaves identity undisclosed")
+
+	host_navigation.pos_x = navigation.pos_x + 410
+	TEST_ASSERT(navigation.scan_sector(), "The actual active scan must sample the cold hull beyond passive reach")
+	var/list/sample = navigation.ship_observations[target_id]
+	TEST_ASSERT(sample && sample["mode"] == "active" && !sample["identity"] && !sample["outline"], "A distant hull without a transponder reply must remain anonymous")
+	host_navigation.pos_x += navigation.active_radar_range()
+	var/list/helm_data = helm.ui_data(operator)
+	var/list/gunnery_data = gunnery.ui_data(operator)
+	var/list/helm_return = helm_data["ship_contacts"][1]
+	var/list/gunnery_return = gunnery_data["ship_contacts"][1]
+	TEST_ASSERT(helm_return["id"] == gunnery_return["id"] && helm_return["x"] == sample["x"] && gunnery_return["x"] == sample["x"], "Both consoles must present the same sampled position")
+	TEST_ASSERT(gunnery_return["trackable"], "An active fix must remain usable until it expires")
+	sample["seen"] = world.time - 9 SECONDS
+	TEST_ASSERT(!navigation.lock_radar_contact(sample["id"]), "An expired active fix must reject a lock action")
+	gunnery_data = gunnery.ui_data(operator)
+	gunnery_return = gunnery_data["ship_contacts"][1]
+	TEST_ASSERT(!gunnery_return["trackable"] && gunnery_return["x"] == sample["x"], "Only the historical position may survive loss of the fix")

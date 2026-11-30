@@ -22,9 +22,11 @@
 	preparing = TRUE
 	connection = new(owner, 1, WEST)
 	prepare_flight_berth()
+	refresh_radar_signature()
 	return ..(TRUE)
 
 /datum/stationtrauma_overmap/space/Destroy()
+	restore_quiet_channels()
 	clear_biosignature_course()
 	QDEL_LIST_ASSOC_VAL(planet_surveys)
 	chosen_pads = null
@@ -71,12 +73,15 @@
 	vessel = null
 	exterior = null
 	docked = null
+	SSstationtrauma_console_data.invalidate(src)
 	return ..()
 
 /datum/stationtrauma_overmap/space/process(seconds_per_tick)
 	if(!is_operational())
 		engine_sound?.silence()
 		return PROCESS_KILL
+	if(quiet_phase)
+		process_quiet_running()
 	if(carrier_host())
 		// The parent's processing advances the whole assembly, including its passengers.
 		last_update = world.time
@@ -105,13 +110,19 @@
 /** Passive ship observations within sensor range, refreshed every two seconds. */
 /datum/stationtrauma_overmap/space/proc/listen()
 	next_listen = world.time + ST_RADAR_REFRESH
+	update_stealth_field()
+	refresh_radar_signature()
 	if(radar_online())
-		observe_ships(passive_radar_range(), passive = TRUE)
-		observe_radar_sites(passive_radar_range())
-		observe_biosignatures(passive_radar_range() / 2, "passive")
+		var/reach = passive_radar_range()
+		observe_ships(reach, passive = TRUE)
+		observe_radar_sites(reach)
+		observe_biosignatures(reach / 2, "passive")
+		if(active_radar_enabled)
+			scan_sector(automatic = TRUE)
 	prune_radar_contacts()
 	update_radar_lock()
 	prune_radar_emissions()
+	invalidate_console_snapshot()
 
 /datum/stationtrauma_overmap/space/is_operational()
 	return !QDELETED(vessel)
@@ -152,10 +163,13 @@
 
 /datum/stationtrauma_overmap/space/get_target_speed()
 	var/demand = approach_departing ? commanded_thrust() : throttle / 100
+	if(quiet_phase)
+		var/limit = quiet_throttle_limit() / 100
+		demand = clamp(demand, -limit, limit)
 	return vessel.engines_running ? max_speed() * demand : 0
 
 /datum/stationtrauma_overmap/space/get_braking_acceleration()
-	return vessel.engines_running ? min(1, (ST_SPACE_REFERENCE_SPEED / 15) * thrust_ratio() / ST_SPACE_REFERENCE_THRUST) : 0
+	return vessel.engines_running ? min(1, (ST_SPACE_REFERENCE_SPEED / 15) * thrust_ratio() / ST_SPACE_REFERENCE_THRUST) * (quiet_throttle_limit() / 100) : 0
 
 /datum/stationtrauma_overmap/space/get_braking_distance()
 	var/acceleration = get_braking_acceleration() + drift_damping()
@@ -188,6 +202,7 @@
 		return FALSE
 	command_course(ordered_course)
 	maneuver_direction = direction
+	update_stealth_field()
 	return TRUE
 
 /** Successful automation replaces the retained manual lateral thrust order. */
@@ -196,10 +211,13 @@
 	if(. && !QDELETED(src))
 		maneuver_direction = NONE
 		emergency_braking = FALSE
+		update_stealth_field()
 
 /** Thrust resumes manual flight without requiring another undocking order. */
 /datum/stationtrauma_overmap/space/command_throttle(value)
 	if(!IS_FINITE(value) || !vessel.engines_running || ship_docking)
+		return FALSE
+	if(quiet_phase && abs(value) > quiet_throttle_limit())
 		return FALSE
 	. = ..(abs(value))
 	if(!.)
@@ -210,7 +228,8 @@
 	if(value == 0)
 		request_brake()
 	if(value != 0 && !helm_engaged && !docked && !preparing && !relocating)
-		return sail()
+		. = sail()
+	update_stealth_field()
 
 /datum/stationtrauma_overmap/space/stop(reason = "Корабль остановлен")
 	if(biosignature_waypoint)
@@ -220,13 +239,15 @@
 	maneuver_direction = NONE
 	emergency_braking = FALSE
 	. = ..()
+	update_stealth_field()
 	sync_carrier()
 	refresh_engine_audio()
 
 /datum/stationtrauma_overmap/space/request_brake()
 	cancel_jump()
 	maneuver_direction = NONE
-	return ..()
+	. = ..()
+	update_stealth_field()
 
 /**
  * Return displacement and final velocity without mutating the live ship, also used by the chart forecast.

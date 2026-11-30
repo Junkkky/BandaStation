@@ -10,6 +10,8 @@
 	circuit = /obj/item/circuitboard/computer/stationtrauma_weapon_console
 	/// Physical hull supplying the chart and weapon roster.
 	var/datum/weakref/vessel_ref
+	/// Game tick of the last batched volley refresh.
+	var/last_salvo_display_at = 0
 
 /obj/item/circuitboard/computer/stationtrauma_weapon_console
 	name = "оружейная консоль"
@@ -22,11 +24,19 @@
 
 /obj/machinery/computer/stationtrauma_weapon_console/connect_to_shuttle(mapload, obj/docking_port/mobile/port, obj/docking_port/stationary/dock)
 	. = ..()
+	var/obj/docking_port/mobile/stationtrauma_space/old_vessel = vessel_ref?.resolve()
+	if(old_vessel)
+		old_vessel.overmap_consoles -= src
 	vessel_ref = null
-	if(istype(port, /obj/docking_port/mobile/stationtrauma_space) && port.is_in_shuttle_bounds(src))
-		vessel_ref = WEAKREF(port)
+	var/obj/docking_port/mobile/stationtrauma_space/ship = port
+	if(istype(ship) && ship.is_in_shuttle_bounds(src))
+		vessel_ref = WEAKREF(ship)
+		ship.overmap_consoles |= src
 
 /obj/machinery/computer/stationtrauma_weapon_console/Destroy()
+	var/obj/docking_port/mobile/stationtrauma_space/old_vessel = vessel_ref?.resolve()
+	if(old_vessel)
+		old_vessel.overmap_consoles -= src
 	vessel_ref = null
 	return ..()
 
@@ -42,7 +52,30 @@
 
 /obj/machinery/computer/stationtrauma_weapon_console/ui_interact(mob/user, datum/tgui/ui)
 	. = ..()
-	open_overmap_console(user, ui, "ShipWeapons")
+	var/datum/tgui/window = open_overmap_console(user, ui, "ShipWeapons")
+	if(window)
+		apply_overmap_console_refresh(window)
+
+/// A calm gun deck only needs the slow heartbeat; live fire, reloads and a moving hull keep the normal cycle.
+/obj/machinery/computer/stationtrauma_weapon_console/overmap_console_refreshing()
+	var/obj/docking_port/mobile/stationtrauma_space/vessel = current_vessel()
+	var/datum/stationtrauma_overmap/space/map = vessel?.overmap
+	if(QDELETED(map))
+		return FALSE
+	var/datum/stationtrauma_overmap_sector/space/sector = map.sector
+	if(length(sector?.kinetic_shots) || length(sector?.kinetic_impacts) || map.active_radar_enabled || map.next_scan > world.time)
+		return TRUE
+	if(map.helm_engaged || map.speed > ST_NAV_STOPPED_SPEED || map.preparing || map.relocating \
+		|| map.approach_started || map.jump_target || map.ship_docking)
+		return TRUE
+	for(var/obj/machinery/stationtrauma_autocannon/gun as anything in vessel.ship_autocannons)
+		if(gun.firing_burst || COOLDOWN_TIMELEFT(gun, burst_cooldown) > 0)
+			return TRUE
+		if(vessel.combat_power_managed && gun.capacitor_charge < gun.capacitor_capacity)
+			return TRUE
+		if(!isnull(gun.last_shot_time) && world.time - gun.last_shot_time <= 1 SECONDS)
+			return TRUE
+	return FALSE
 
 /obj/machinery/computer/stationtrauma_weapon_console/ui_status(mob/user, datum/ui_state/state)
 	if(!current_vessel())
@@ -51,17 +84,32 @@
 
 /// Publish all mounts that fired together after the initial fire action returned.
 /obj/machinery/computer/stationtrauma_weapon_console/proc/update_salvo_display()
+	// Several mounts report the same volley; one snapshot per few ticks carries all their flashes.
+	if(world.time - last_salvo_display_at < 3)
+		return
+	last_salvo_display_at = world.time
 	SStgui.update_uis(src)
+
+/datum/stationtrauma_overmap/space/proc/weapon_range_readout()
+	if(length(vessel.ship_autocannons))
+		return list("min" = kinetic_launch_offset(), "max" = ST_AUTOCANNON_RANGE)
+	return null
+
+/obj/machinery/computer/stationtrauma_weapon_console/ui_static_data(mob/user)
+	var/obj/docking_port/mobile/stationtrauma_space/vessel = current_vessel()
+	var/datum/stationtrauma_overmap/space/map = vessel?.overmap
+	return QDELETED(map) ? list() : map.navigation_static_data(include_navigation = FALSE)
 
 /obj/machinery/computer/stationtrauma_weapon_console/ui_data(mob/user)
 	var/obj/docking_port/mobile/stationtrauma_space/vessel = current_vessel()
 	var/datum/stationtrauma_overmap/space/map = vessel?.overmap
 	if(QDELETED(map))
 		return list()
-	var/list/data = map.navigation_chart_data()
+	var/list/data = map.navigation_chart_data(include_navigation = FALSE)
+	data["own_outline"] = vessel.radar_hull_outline()
 	var/can_control = can_control_weapons(user)
 	data["can_control"] = can_control
-	data["scan_ready"] = can_control && map.radar_online() && !map.preparing && !map.relocating && !map.jump_target && world.time >= map.next_scan
+	data["scan_ready"] = can_control && map.can_toggle_active_radar()
 	var/list/weapons = list()
 	var/list/muzzle_flashes = list()
 	for(var/obj/machinery/stationtrauma_autocannon/gun as anything in vessel.ship_autocannons)
@@ -121,11 +169,7 @@
 		if("radar_unlock")
 			return map.clear_radar_lock()
 		if("scan")
-			map.advance()
-			if(map.jump_target || !map.scan_sector())
-				return FALSE
-			playsound(src, 'sound/machines/radar-ping.ogg', 50, FALSE)
-			return TRUE
+			return map.toggle_active_radar()
 		if("fire")
 			var/aim_x = params["x"]
 			var/aim_y = params["y"]

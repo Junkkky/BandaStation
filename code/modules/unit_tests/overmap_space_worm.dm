@@ -9,7 +9,10 @@
 	var/datum/stationtrauma_overmap_sector/space/sector = allocate(__IMPLIED_TYPE__)
 	sector.ready = TRUE
 	TEST_ASSERT(sector.register(ship.shuttle_id, navigation), "The hull must be in its own sector for the hunt.")
-	var/datum/stationtrauma_space_worm/worm = allocate(__IMPLIED_TYPE__, sector, navigation.pos_x + navigation.sensor_range + 1, navigation.pos_y)
+	var/obj/machinery/computer/stationtrauma_space_navigation/helm = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	helm.connect_to_shuttle(FALSE, ship)
+	helm.set_machine_stat(helm.machine_stat & ~NOPOWER)
+	var/datum/stationtrauma_space_worm/worm = allocate(__IMPLIED_TYPE__, sector, navigation.pos_x + navigation.active_radar_range() + 1, navigation.pos_y)
 	var/initial_x = worm.pos_x
 	worm.process(1)
 	TEST_ASSERT_EQUAL(worm.pos_x, initial_x, "The worm must ignore the nearby ship with its engines shut down.")
@@ -20,15 +23,15 @@
 	navigation.pos_x -= navigation.sensor_range
 	worm.process(1)
 	TEST_ASSERT_EQUAL(worm.pos_x, initial_x, "A distant engine must stay beyond the worm's reach.")
-	navigation.pos_x += navigation.sensor_range
+	navigation.pos_x = initial_x - navigation.sensor_range - 1
 	worm.process(1)
-	TEST_ASSERT(worm.pos_x < initial_x, "A running engine just beyond sonar range must draw the worm toward the ship.")
+	TEST_ASSERT(worm.pos_x < initial_x, "A running engine just beyond passive sensor range must draw the worm toward the ship.")
 	TEST_ASSERT(navigation.set_engines_running(FALSE), "The helm must accept the order to cut the engine.")
 	var/stopped_x = worm.pos_x
 	worm.process(1)
 	TEST_ASSERT_EQUAL(worm.pos_x, stopped_x, "Cutting the engine must stop the pursuit.")
 
-	navigation.pos_x = stopped_x - navigation.sensor_range + 1
+	navigation.pos_x = stopped_x - navigation.active_radar_range() + 1
 	navigation.next_scan = world.time
 	TEST_ASSERT(navigation.scan_sector(), "A fresh sonar pulse must cover the new position.")
 	var/list/echoes = navigation.ship_echo_data()
@@ -178,6 +181,9 @@
 	navigation.selected_destination = null
 	navigation.prepared_site = null
 	TEST_ASSERT(rescue_sector.register(ship.shuttle_id, navigation), "The rescue ship must have a working sector.")
+	var/obj/machinery/computer/stationtrauma_space_navigation/helm = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	helm.connect_to_shuttle(FALSE, ship)
+	helm.set_machine_stat(helm.machine_stat & ~NOPOWER)
 	prior_losses = GLOB.stationtrauma_lost_spaces
 	GLOB.stationtrauma_lost_spaces = list()
 	var/obj/structure/closet/crate/box = allocate(/obj/structure/closet/crate, space.bottom_left_turfs[1])

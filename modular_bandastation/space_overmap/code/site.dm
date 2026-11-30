@@ -132,11 +132,9 @@
 	return found
 
 /** A bounded metadata pulse, independent of loading and never exposing contacts outside detection range. */
-/datum/stationtrauma_overmap/space/proc/scan_sector()
-	if(relocating || preparing || !radar_online() || world.time < next_scan)
+/datum/stationtrauma_overmap/space/proc/scan_sector(automatic = FALSE)
+	if(!begin_radar_pulse())
 		return FALSE
-	next_scan = world.time + radar_cooldown
-	last_ping = world.time
 	var/found = 0
 	var/reach = active_radar_range()
 	found += observe_ships(reach)
@@ -147,10 +145,14 @@
 		if(!charted_zones[zone] && (pos_x - zone.pos_x) ** 2 + (pos_y - zone.pos_y) ** 2 <= (reach + zone.radius) ** 2)
 			charted_zones[zone] = TRUE
 			found++
-	navigation_notice("Сканирование завершено: новых точек [found]. Дальность [reach * ST_SPACE_AU_SCALE] а.е.")
+	if(!automatic || found)
+		navigation_notice("Сканирование завершено: новых точек [found]. Дальность [reach * ST_SPACE_AU_SCALE] а.е.")
+	var/obj/machinery/device = radar_power_source()
+	if(device)
+		playsound(device, 'sound/machines/radar-ping.ogg', 50, FALSE)
 	var/datum/stationtrauma_overmap_site/space/distress/casualty/rescue = local_rescue_site()
 	if(rescue)
-		report_rescue_bearing(rescue)
+		report_rescue_bearing(rescue, announce = !automatic || found > 0)
 	return TRUE
 
 /**

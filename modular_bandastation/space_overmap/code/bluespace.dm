@@ -10,6 +10,8 @@
 
 /** Only charted links between resident sectors can be used; a physical dock must first be released. */
 /datum/stationtrauma_overmap/space/proc/can_jump(id)
+	if(quiet_phase)
+		return FALSE
 	if(!istext(id))
 		return FALSE
 	var/datum/stationtrauma_overmap_sector/space/origin = sector
@@ -40,12 +42,24 @@
 	status = "Зарядка блюспейс-привода"
 	preparing = TRUE
 	jump_target = id
+	purge_sensor_traces()
 	set_jump_phase(HYPERSPACE_WARMUP, id, control_revision)
 	start_bluespace_ambience()
 	jump_effect_timers += addtimer(CALLBACK(src, PROC_REF(set_jump_phase), HYPERSPACE_LAUNCH, id, control_revision), ST_SPACE_JUMP_WARMUP, TIMER_STOPPABLE)
 	jump_effect_timers += addtimer(CALLBACK(src, PROC_REF(set_jump_phase), HYPERSPACE_END, id, control_revision), ST_SPACE_JUMP_TIME - HYPERSPACE_END_TIME, TIMER_STOPPABLE)
 	jump_timer = addtimer(CALLBACK(src, PROC_REF(finish_jump), id, control_revision), ST_SPACE_JUMP_TIME, TIMER_STOPPABLE)
 	return TRUE
+
+/** A jumping hull leaves no live or remembered contact behind in its origin sector. */
+/datum/stationtrauma_overmap/space/proc/purge_sensor_traces()
+	var/vessel_id = vessel.shuttle_id
+	for(var/id in sector?.ships)
+		var/datum/stationtrauma_overmap/observer = sector.ships[id]
+		observer.ship_observations -= vessel_id
+		observer.radar_emissions -= REF(src)
+	var/datum/stationtrauma_overmap_sector/space/home/home = sector
+	if(istype(home) && home.station_radar)
+		home.station_radar.ship_observations -= vessel_id
 
 /** Reuse native shuttle audio, ripples and acceleration feedback on the current hull only. */
 /datum/stationtrauma_overmap/space/proc/set_jump_phase(phase, id, revision)
