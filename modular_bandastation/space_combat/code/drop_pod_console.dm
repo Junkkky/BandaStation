@@ -43,7 +43,7 @@
 
 /obj/machinery/computer/stationtrauma_drop_pod_console/ui_interact(mob/user, datum/tgui/ui)
 	. = ..()
-	var/datum/tgui/window = open_overmap_console(user, ui, "ShipDropPods")
+	var/datum/tgui/window = open_overmap_console(user, ui, "ShipDropPods", window_type = /datum/tgui/overmap_chart)
 	if(window)
 		apply_overmap_console_refresh(window)
 
@@ -77,7 +77,7 @@
 	if(QDELETED(map))
 		return list()
 	var/list/data = map.navigation_chart_data(include_weapon_effects = FALSE)
-	data["launch_ready"] = map.kinetic_flight_ready()
+	data["launch_ready"] = map.kinetic_flight_ready() && !map.quiet_phase
 	data["launch_range"] = ST_DROP_POD_RANGE
 	var/list/drop_sites = list()
 	var/datum/stationtrauma_overmap_sector/space/sector = map.sector
@@ -174,10 +174,13 @@
 			return FALSE
 		for(var/id in source.ship_observations)
 			var/list/record = source.ship_observations[id]
-			if(record["id"] == contact && source.ship_sensor_observation(id))
-				target = here.ships[id]
-				contact_label = record["identity"]?["callsign"] || "Контакт [contact]"
-				break
+			if(record["id"] != contact)
+				continue
+			if(!source.radar_track(id) || (record["x"] - source.pos_x) ** 2 + (record["y"] - source.pos_y) ** 2 > ST_DROP_POD_RANGE ** 2)
+				return FALSE
+			target = here.ships[id]
+			contact_label = record["identity"]?["callsign"] || "Контакт [contact]"
+			break
 		if(QDELETED(target) || target == source || !target.kinetic_exposed())
 			return FALSE
 		target_x = target.pos_x

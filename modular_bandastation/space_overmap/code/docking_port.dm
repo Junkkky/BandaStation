@@ -103,6 +103,7 @@
 
 /** Measure every owned deck and classify multideck hulls before navigation admits docking commands. */
 /obj/docking_port/mobile/stationtrauma_space/proc/measure_hull()
+	radar_outline = null
 	hull_mass = 0
 	var/derive_levels = !length(owned_z_levels)
 	for(var/area/hull_area as anything in shuttle_areas)
@@ -154,6 +155,8 @@
 	for(var/obj/machinery/computer/stationtrauma_transponder/device as anything in transponders)
 		device.vessel = null
 	transponders.Cut()
+	for(var/obj/machinery/computer/stationtrauma_space_navigation/helm as anything in radar_consoles)
+		helm.vessel = null
 	radar_consoles.Cut()
 	stealth_devices.Cut()
 	overmap_consoles.Cut()

@@ -224,7 +224,7 @@
 
 /** Find the recorded fix that is still valid for a combat track. */
 /datum/stationtrauma_overmap/proc/radar_track(id, online = radar_online())
-	if(!online)
+	if(!online || ship_observations[id]?["unknown_object"])
 		return null
 	var/list/sample = ship_sensor_observation(id)
 	var/datum/stationtrauma_overmap/target = sector?.ships[id]
@@ -232,16 +232,26 @@
 		return null
 	if(sample["unknown_object"])
 		return null
-	var/distance_squared = (target.pos_x - pos_x) ** 2 + (target.pos_y - pos_y) ** 2
-	if(!radar_environment_visible(target, distance_squared))
-		return null
 	var/visibility = target.radar_visibility()
 	if(sample["mode"] == "active")
-		return visibility == ST_RADAR_VISIBLE ? sample : null
+		var/distance_squared = (target.pos_x - pos_x) ** 2 + (target.pos_y - pos_y) ** 2
+		return visibility == ST_RADAR_VISIBLE && radar_environment_visible(target, distance_squared) ? sample : null
 	if(radar_sees(target, passive_radar_range(), TRUE) \
 		&& (visibility == ST_RADAR_VISIBLE || sample["visual_only"]))
 		return sample
 	return null
+
+/** Remove all measurements identifying a hull when it leaves the sector or vanishes from sensors. */
+/datum/stationtrauma_overmap_sector/proc/purge_sensor_traces(id, datum/stationtrauma_overmap/source)
+	var/emitter = REF(source)
+	for(var/observer_id in ships)
+		var/datum/stationtrauma_overmap/observer = ships[observer_id]
+		observer.forget_radar_contact(id, emitter)
+
+/datum/stationtrauma_overmap/proc/forget_radar_contact(id, emitter)
+	var/had_observation = ship_observations.Remove(id)
+	var/had_emission = radar_emissions.Remove(emitter)
+	return had_observation || had_emission
 
 /** Drop expired measurements during sensor processing, even with every console closed. */
 /datum/stationtrauma_overmap/proc/prune_radar_contacts()

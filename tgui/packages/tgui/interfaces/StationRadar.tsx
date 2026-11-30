@@ -25,7 +25,7 @@ export function StationRadar() {
   return (
     <Window width={960} height={600}>
       <Window.Content>
-        {data.sector ? (
+        {data.sector && data.ship_contacts ? (
           <RadarDisplay key={data.sector} />
         ) : (
           <main className="SpaceNavigation StationRadar--offline">

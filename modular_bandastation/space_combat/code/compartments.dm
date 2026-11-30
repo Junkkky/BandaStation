@@ -9,26 +9,30 @@
 	/// Mapped hull contour, normalised to a north-facing port.
 	var/list/radar_outline
 
+/** Project all owned decks onto the north-facing radar silhouette. */
 /obj/docking_port/mobile/stationtrauma_space/proc/radar_hull_outline()
 	if(radar_outline)
 		return radar_outline
 	var/list/bands = list()
 	var/min_y = INFINITY
 	var/max_y = -INFINITY
-	for(var/turf/tile as anything in return_turfs())
-		if(!shuttle_areas[get_area(tile)])
-			continue
-		var/list/offset = rotated_offset(tile, NORTH)
-		var/row_y = offset[2]
-		var/key = "[row_y]"
-		var/list/band = bands[key]
-		if(band)
-			band[1] = min(band[1], offset[1])
-			band[2] = max(band[2], offset[1])
-		else
-			bands[key] = list(offset[1], offset[1])
-		min_y = min(min_y, row_y)
-		max_y = max(max_y, row_y)
+	var/list/bounds = return_coords()
+	var/list/decks = length(owned_z_levels) > 1 ? owned_z_levels : list(z)
+	for(var/level in decks)
+		for(var/turf/tile as anything in block(bounds[1], bounds[2], level, bounds[3], bounds[4], level))
+			if(!shuttle_areas[get_area(tile)])
+				continue
+			var/list/offset = rotated_offset(tile, NORTH)
+			var/row_y = offset[2]
+			var/key = "[row_y]"
+			var/list/band = bands[key]
+			if(band)
+				band[1] = min(band[1], offset[1])
+				band[2] = max(band[2], offset[1])
+			else
+				bands[key] = list(offset[1], offset[1])
+			min_y = min(min_y, row_y)
+			max_y = max(max_y, row_y)
 	if(!length(bands))
 		return null
 	radar_outline = list()

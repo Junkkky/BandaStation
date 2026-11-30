@@ -1,7 +1,8 @@
 /// Real plasma pipes and a finite native SMES supply on the existing isolated nozzle fixture.
 /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply
 	abstract_type = /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply
-	/// Electrical propulsion source replacing the fixture's fusion core.
+	/// Propulsion installation replacing the fixture's fusion core.
+	var/block_type = /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/turbine
 	var/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/block
 	/// Physical battery cells supply the actual cable grid.
 	var/obj/machinery/power/smes/battery
@@ -11,18 +12,19 @@
 	..()
 	var/turf/mount = get_turf(reactor)
 	qdel(reactor)
-	block = allocate(/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma, mount)
+	block = allocate(block_type, mount)
 	reactor = block
-	block.setDir(EAST)
+	block.setDir(block.side_ports ? EAST : SOUTH)
 	block.set_init_directions()
-	var/obj/machinery/atmospherics/pipe/smart/inlet_stub = allocate(__IMPLIED_TYPE__, get_step(block, NORTH))
-	var/obj/machinery/atmospherics/pipe/smart/outlet_stub = allocate(__IMPLIED_TYPE__, get_step(block, SOUTH))
-	installation += list(inlet_stub, outlet_stub)
-	inlet_stub.set_init_directions(NORTH|SOUTH)
-	outlet_stub.set_init_directions(NORTH|SOUTH)
-	for(var/obj/machinery/atmospherics/part as anything in list(inlet_stub, outlet_stub))
-		part.atmos_init()
-		SSair.add_to_rebuild_queue(part)
+	if(block.side_ports)
+		var/obj/machinery/atmospherics/pipe/smart/inlet_stub = allocate(__IMPLIED_TYPE__, get_step(block, NORTH))
+		var/obj/machinery/atmospherics/pipe/smart/outlet_stub = allocate(__IMPLIED_TYPE__, get_step(block, SOUTH))
+		installation += list(inlet_stub, outlet_stub)
+		inlet_stub.set_init_directions(NORTH|SOUTH)
+		outlet_stub.set_init_directions(NORTH|SOUTH)
+		for(var/obj/machinery/atmospherics/part as anything in list(inlet_stub, outlet_stub))
+			part.atmos_init()
+			SSair.add_to_rebuild_queue(part)
 	block.connect_to_shuttle(FALSE, ship)
 	block.auto = FALSE
 	block.active = TRUE
@@ -43,6 +45,7 @@
 	battery.on_construction()
 	battery.output_level = 300 KILO WATTS
 	battery.input_attempt = FALSE
+	battery.output_attempt = block.is_electric
 	for(var/obj/item/stock_parts/power_store/cell in battery.component_parts)
 		cell.give(cell.max_charge())
 	STOP_PROCESSING(SSmachines, battery)
@@ -56,8 +59,8 @@
 
 /// Advance real stored energy and real gas; never assign fictitious grid availability.
 /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply/proc/burn()
-	battery.process(2)
 	supply.powernet.reset()
+	battery.process(2)
 	block.parents[1].reconcile_air()
 	block.process(2)
 	block.parents[2].reconcile_air()
@@ -84,6 +87,49 @@
 	TEST_ASSERT_EQUAL(energy_to_power(grid.newavail), 450 KILO WATTS, "Boost must increase real generation")
 	TEST_ASSERT(block.control("power", list()), "Stop the warmed turbine")
 	TEST_ASSERT_EQUAL(navigation.engine_output(nozzle), 0, "Stopping the turbine must immediately deny thrust from its remaining buffer")
+
+/// Stored electrical energy must pay for a different machine on the same physical cable and gas fixture.
+/datum/unit_test/overmap_standard_dock/nozzles/plasma_supply/electrical
+	block_type = /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma
+
+/datum/unit_test/overmap_standard_dock/nozzles/plasma_supply/electrical/Run()
+	var/datum/powernet/grid = supply.powernet
+	TEST_ASSERT(battery.powernet == grid && (battery in block.grid_batteries()), "The heater must share the actual SMES output grid")
+	block.process(2)
+	TEST_ASSERT_EQUAL(block.power_draw, 0, "A dead cable must not heat plasma")
+	// Follow one finite offer through reset, consumption and refund before scheduling another.
+	var/list/readings = battery.ui_data()
+	var/initial_charge = readings["charge"]
+	battery.process(2)
+	readings = battery.ui_data()
+	var/offered_charge = readings["charge"]
+	grid.reset()
+	block.process(2)
+	TEST_ASSERT(grid.load > 0 && grid.newavail == 0, "The electrical block must consume cable energy without generating any")
+	grid.reset()
+	readings = battery.ui_data()
+	TEST_ASSERT(readings["charge"] > offered_charge && readings["charge"] < initial_charge, "The cells must recover unused energy while paying for actual heater work")
+	for(var/interval in 1 to 25)
+		burn()
+		if(navigation.engine_output(nozzle) > 0)
+			break
+	TEST_ASSERT(navigation.set_engines_running(TRUE), "The battery-powered block must warm up and start the nozzle")
+	navigation.throttle = 100
+	burn()
+	TEST_ASSERT(block.power_draw > 0 && block.power_draw <= 170 KILO WATTS, "Nominal operation must draw within the electrical rating")
+	var/thrust = navigation.engine_output(nozzle)
+	TEST_ASSERT(thrust > 0, "The gas heated with stored energy must deliver thrust")
+	TEST_ASSERT(block.toggle_overdrive(), "The powered and warm block must allow boost")
+	burn()
+	TEST_ASSERT(navigation.engine_output(nozzle) > thrust, "Boost must increase delivered nozzle thrust")
+	battery.output_attempt = FALSE
+	burn()
+	grid.reset()
+	var/remaining_gas = block.airs[1].moles[/datum/gas/plasma]
+	block.process(2)
+	TEST_ASSERT_EQUAL(block.power_draw, 0, "Cutting the supply must end electrical heating")
+	TEST_ASSERT_EQUAL(block.airs[1].moles[/datum/gas/plasma], remaining_gas, "A dead cable must not remove more inlet gas")
+	TEST_ASSERT_EQUAL(navigation.engine_output(nozzle), 0, "A hot but unpowered heater must immediately deny thrust")
 
 /// Healthy protection trips before a leak; breaking the real casing releases its actual plasma.
 /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply/protection/Run()
@@ -145,8 +191,11 @@
 	for(var/quarter_turn in 1 to 4)
 		wrench.melee_attack_chain(builder, block, list())
 		TEST_ASSERT_EQUAL(block.bound_width * block.bound_height, 3 * ICON_SIZE_X * ICON_SIZE_Y, "Rotation must preserve the compact three-tile footprint")
-	while(block.dir != EAST)
+	for(var/quarter_turn in 1 to 4)
+		if(block.dir == EAST)
+			break
 		wrench.melee_attack_chain(builder, block, list())
+	TEST_ASSERT_EQUAL(block.dir, EAST, "The restored turbine must turn back towards its original conduits")
 	builder.put_in_hands(screwdriver)
 	screwdriver.melee_attack_chain(builder, block, list())
 	for(var/obj/machinery/atmospherics/part as anything in list(block, inlet, outlet, feed))

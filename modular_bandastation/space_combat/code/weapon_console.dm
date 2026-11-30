@@ -10,8 +10,6 @@
 	circuit = /obj/item/circuitboard/computer/stationtrauma_weapon_console
 	/// Physical hull supplying the chart and weapon roster.
 	var/datum/weakref/vessel_ref
-	/// Game tick of the last batched volley refresh.
-	var/last_salvo_display_at = 0
 
 /obj/item/circuitboard/computer/stationtrauma_weapon_console
 	name = "оружейная консоль"
@@ -52,7 +50,7 @@
 
 /obj/machinery/computer/stationtrauma_weapon_console/ui_interact(mob/user, datum/tgui/ui)
 	. = ..()
-	var/datum/tgui/window = open_overmap_console(user, ui, "ShipWeapons")
+	var/datum/tgui/window = open_overmap_console(user, ui, "ShipWeapons", window_type = /datum/tgui/overmap_chart)
 	if(window)
 		apply_overmap_console_refresh(window)
 
@@ -82,13 +80,16 @@
 		return UI_CLOSE
 	return overmap_console_status(user, ..())
 
-/// Publish all mounts that fired together after the initial fire action returned.
-/obj/machinery/computer/stationtrauma_weapon_console/proc/update_salvo_display()
-	// Several mounts report the same volley; one snapshot per few ticks carries all their flashes.
-	if(world.time - last_salvo_display_at < 3)
-		return
-	last_salvo_display_at = world.time
-	SStgui.update_uis(src)
+/** Coalesce muzzle flashes and physical rounds entering sector space across the hull's mounts. */
+/datum/stationtrauma_overmap/space/proc/queue_salvo_display()
+	invalidate_console_snapshot()
+	addtimer(CALLBACK(src, PROC_REF(update_salvo_display)), 0.3 SECONDS, TIMER_UNIQUE)
+
+/** Wake the open charts that display weapons before a short-lived volley disappears. */
+/datum/stationtrauma_overmap/space/proc/update_salvo_display()
+	for(var/obj/machinery/console as anything in vessel?.overmap_consoles)
+		if(length(console.open_uis) && (istype(console, /obj/machinery/computer/stationtrauma_weapon_console) || istype(console, /obj/machinery/computer/stationtrauma_space_navigation)))
+			SStgui.update_uis(console)
 
 /datum/stationtrauma_overmap/space/proc/weapon_range_readout()
 	if(length(vessel.ship_autocannons))
@@ -194,4 +195,4 @@
 
 /** A ship still in sector space can be tracked while it prepares to dock or land. */
 /datum/stationtrauma_overmap/space/sensor_observable()
-	return ..() || kinetic_exposed()
+	return !jump_phase && !jump_target && (..() || kinetic_exposed())

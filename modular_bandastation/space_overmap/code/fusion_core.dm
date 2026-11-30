@@ -418,16 +418,22 @@
 	if(ship?.engines_running)
 		// Running converters draw at least their idle share of gas.
 		need = max(need, 100 * max(0.15, ship.overmap?.commanded_thrust()))
+	if(is_electric)
+		return need
 	var/charging = 0
 	for(var/obj/machinery/power/smes/battery as anything in grid_batteries())
 		if(battery.input_attempt && battery_fraction(battery) < 1)
 			charging += battery.input_level
 	return clamp(max(need, 100 * charging / nominal_power), ST_CORE_IDLE_LEVEL, 100)
 
-/** Batteries charged from the core's own grid, found through their input terminals. */
+/** Generators see SMES input terminals, heaters see SMES output connections on their cable. */
 /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/proc/grid_batteries()
 	. = list()
 	var/obj/structure/cable/cable = locate() in loc
+	if(is_electric)
+		for(var/obj/machinery/power/smes/supply in cable?.powernet?.nodes)
+			. += supply
+		return
 	for(var/obj/machinery/power/terminal/terminal in cable?.powernet?.nodes)
 		if(istype(terminal.master, /obj/machinery/power/smes))
 			. |= terminal.master
@@ -485,10 +491,10 @@
 	output = fuel_flow / fuel_per_output
 	// shortcut: feeds the cable's grid directly instead of being a grid node, so power monitors do not list the core; make it a power machine with atmos ports if that matters.
 	var/obj/structure/cable/cable = locate() in loc
-	if(cable?.powernet)
-		cable.powernet.newavail += power_to_energy(ST_CORE_POWER * output)
+	cable?.add_avail(nominal_power * output * seconds_per_tick)
 	var/datum/gas_mixture/exhaust = airs[2]
 	if(exhaust.return_pressure() >= ST_CORE_EXHAUST_PRESSURE)
+		update_parents()
 		return
 	var/datum/gas_mixture/helium = new
 	helium.temperature = ST_CORE_EXHAUST_TEMPERATURE
@@ -560,6 +566,8 @@
 	var/datum/gas_mixture/room = isopenturf(loc) ? loc.return_air() : null
 	var/core_fault = thrust_block_reason()
 	return list(
+		"missing" = FALSE,
+		"electric" = is_electric,
 		"quiet_phase" = map?.quiet_phase,
 		"quiet_available" = map?.can_run_quiet(),
 		"quiet_seconds" = map ? max(0, (map.quiet_deadline - world.time) / (1 SECONDS)) : 0,
@@ -576,7 +584,7 @@
 		"damage_temperature" = damage_heat + 20,
 		"critical_temperature" = ST_CORE_MELTDOWN_HEAT + 20,
 		"chamber_heat" = round(chamber_heat_watts / (1 KILO WATTS), 0.01),
-		"power" = round(ST_CORE_POWER * output / (1 KILO WATTS), 0.1),
+		"power" = round((is_electric ? power_draw : nominal_power * output) / (1 KILO WATTS), 0.1),
 		"fuel_flow" = round(fuel_flow, 0.01),
 		"injection_limit" = round(injection_limit, 0.1),
 		"injection_max" = ST_CORE_FUEL_RATE * ST_CORE_MAX_LEVEL / 100 * ST_CORE_OVERDRIVE_FUEL,

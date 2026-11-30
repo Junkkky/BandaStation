@@ -158,8 +158,9 @@
 		return FALSE
 	if(src in owner.carrier_tree())
 		return TRUE
-	var/list/observation = ship_observations[owner.vessel.shuttle_id]
-	return islist(observation) && world.time - observation["seen"] < ST_NAV_SHIP_MEMORY
+	var/id = owner.vessel.shuttle_id
+	var/list/observation = ship_observations[id]
+	return has_contact_observation(id, observation) && !observation["unknown_object"]
 
 /** A chart discovery alone cannot disclose or select a ship-owned bay. */
 /datum/stationtrauma_overmap/space/knows_site(datum/stationtrauma_overmap_site/site)

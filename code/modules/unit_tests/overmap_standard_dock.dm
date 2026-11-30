@@ -1252,7 +1252,9 @@
 	TEST_ASSERT(found_shershen, "Radar must report the measured position on the public station chart")
 	for(var/list/site as anything in chart["routes"])
 		TEST_ASSERT(!(site["id"] in list("nukeops_base", "nukeops_eva")), "The station chart must never disclose private destinations")
-	TEST_ASSERT(!chart["scan_ready"] && !home.sample_station_radar(active = TRUE), "Consecutive pulses must share the station cooldown")
+	var/list/radar = chart["radar"]
+	TEST_ASSERT(chart["scan_ready"], "The crew must be able to switch radar mode between pulses")
+	TEST_ASSERT(radar["cooldown"] > 0 && !home.sample_station_radar(active = TRUE), "Consecutive pulses must share the station cooldown")
 	return TRUE
 
 /// Use the mapped launcher, payload, and station while physical boarding has no compatible slot.

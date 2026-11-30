@@ -66,14 +66,10 @@
 		flight_berth = null
 	if(vessel?.overmap == src)
 		vessel.overmap = null
-	for(var/area/ship_area as anything in vessel?.shuttle_areas)
-		for(var/obj/machinery/computer/stationtrauma_space_navigation/console in ship_area)
-			if(console.vessel == vessel)
-				console.vessel = null
 	vessel = null
 	exterior = null
 	docked = null
-	SSstationtrauma_console_data.invalidate(src)
+	console_snapshot = null
 	return ..()
 
 /datum/stationtrauma_overmap/space/process(seconds_per_tick)
@@ -127,19 +123,23 @@
 /datum/stationtrauma_overmap/space/is_operational()
 	return !QDELETED(vessel)
 
-/** Available fraction of the native engine registry's nominal power. */
-/datum/stationtrauma_overmap/space/proc/engine_fraction(regulated = TRUE)
+/** Apply the single ship-wide regulator to the combined output of the working nozzles. */
+/datum/stationtrauma_overmap/space/proc/delivered_engine_power(regulated = TRUE)
+	var/limit = regulated ? vessel.combat_engine_limit(available = !vessel.engines_running) : 1
+	if(!limit)
+		return 0
 	var/power = 0
 	for(var/obj/machinery/power/shuttle_engine/engine as anything in vessel.engine_list)
-		power += engine.engine_power * engine_output(engine, regulated)
-	return clamp(power / max(1, vessel.initial_engine_power), 0, 1)
+		power += engine.engine_power * engine_output(engine, regulated = FALSE)
+	return power * limit
+
+/** Available fraction of the native engine registry's nominal power. */
+/datum/stationtrauma_overmap/space/proc/engine_fraction(regulated = TRUE)
+	return clamp(delivered_engine_power(regulated) / max(1, vessel.initial_engine_power), 0, 1)
 
 /** Engine power actually delivered per hull tile: the heavier the hull, the weaker the same engines. */
 /datum/stationtrauma_overmap/space/proc/thrust_ratio()
-	var/power = 0
-	for(var/obj/machinery/power/shuttle_engine/engine as anything in vessel.engine_list)
-		power += engine.engine_power * engine_output(engine)
-	return power / max(1, vessel.hull_mass)
+	return delivered_engine_power() / max(1, vessel.hull_mass)
 
 /** Top speed from the delivered thrust ratio; it grows with its square root and is capped. */
 /datum/stationtrauma_overmap/space/proc/max_speed()

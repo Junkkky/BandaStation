@@ -23,7 +23,8 @@
 		radar_network = home
 		if(home)
 			home.station_radar_machines |= src
-	home?.sample_station_radar()
+	if(home && (!home.station_radar || world.time >= home.station_radar.next_listen))
+		home.sample_station_radar()
 
 /obj/machinery/computer/stationtrauma_station_radar/Destroy()
 	radar_network?.station_radar_machines.Remove(src)
@@ -135,15 +136,28 @@
 /datum/stationtrauma_overmap/station_sensor/radar_emission_range()
 	return ST_STATION_RADAR_EMISSION_RANGE
 
-/datum/stationtrauma_overmap/station_sensor/record_ship_observation(id, datum/stationtrauma_overmap/other, mode)
+/datum/stationtrauma_overmap/station_sensor/receive_radar_pulse(datum/stationtrauma_overmap/source)
 	. = ..()
-	if(. && !ship_observations[id]["identity"])
+	if(.)
+		var/datum/stationtrauma_overmap_sector/space/home/home = sector
+		home.invalidate_station_radar_chart()
+
+/datum/stationtrauma_overmap/station_sensor/record_ship_observation(id, datum/stationtrauma_overmap/other, mode)
+	var/was_unknown_object = ship_observations[id]?["unknown_object"]
+	. = ..()
+	var/list/observation = ship_observations[id]
+	if((. || was_unknown_object) && observation && !observation["unknown_object"] && !observation["identity"])
 		unidentified_alert_until = world.time + ST_RADAR_ACTIVE_FIX
 
 /// Published station chart, shared by every console and invalidated by a new sensor sample.
 /datum/stationtrauma_overmap_sector/space/home
 	var/list/station_radar_cache
 	var/station_radar_cached_at
+
+/datum/stationtrauma_overmap_sector/space/home/purge_sensor_traces(id, datum/stationtrauma_overmap/source)
+	..()
+	if(station_radar?.forget_radar_contact(id, REF(source)))
+		invalidate_station_radar_chart()
 
 /datum/stationtrauma_overmap_sector/space/home/proc/invalidate_station_radar_chart()
 	station_radar_cache = null

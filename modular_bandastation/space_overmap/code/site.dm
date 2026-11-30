@@ -122,12 +122,19 @@
 
 /** Chart fixed contacts only; moving carrier positions come from the observer's ship samples. */
 /datum/stationtrauma_overmap/proc/observe_radar_sites(reach)
+	var/datum/stationtrauma_overmap/space/ship = src
+	var/announce = istype(ship) && !ship.docked && !ship.ship_docking && !ship.relocating && !ship.preparing
 	var/found = 0
+	var/reach_squared = reach ** 2
 	for(var/id in sites)
 		var/datum/stationtrauma_overmap_site/space/site = sites[id]
-		if(QDELETED(site) || site.host || site.pad_parent || site.failed || istype(site, /datum/stationtrauma_overmap_site/space/nukeops_berth) || istype(site, /datum/stationtrauma_overmap_site/space/distress/casualty) || knows_site(site) || distance_to(site) > reach)
+		if(QDELETED(site) || site.host || site.pad_parent || site.failed || istype(site, /datum/stationtrauma_overmap_site/space/nukeops_berth) || istype(site, /datum/stationtrauma_overmap_site/space/distress/casualty) || knows_site(site))
+			continue
+		if((site.pos_x - pos_x) ** 2 + (site.pos_y - pos_y) ** 2 > reach_squared)
 			continue
 		discover_site(site)
+		if(announce && (!site.needs_scan || length(site.distress_callsigns())))
+			ship.navigation_notice("Обнаружен контакт — [ship.site_label(site)].")
 		found++
 	return found
 

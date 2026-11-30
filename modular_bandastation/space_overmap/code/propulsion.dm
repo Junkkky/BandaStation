@@ -174,6 +174,15 @@
 	name = "преобразователь тяги"
 	build_path = /obj/machinery/atmospherics/components/unary/ship_engine_heater
 
+// Boards from earlier installations rebuild the universal converter.
+/obj/item/circuitboard/machine/engine/heater/combustion/large
+
+/obj/item/circuitboard/machine/engine/heater/plasma
+	parent_type = /obj/item/circuitboard/machine/engine/heater/combustion
+
+/obj/item/circuitboard/machine/engine/heater/plasma_block
+	parent_type = /obj/item/circuitboard/machine/engine/heater/combustion
+
 /** Rebuilding a standard nozzle retains its requirement for a real converter. */
 /obj/item/circuitboard/machine/engine/propulsion/standard
 	name = "малое корабельное сопло"
@@ -276,6 +285,15 @@
 	desc = "Плата преобразователя тяги для гелия и плазмы."
 	build_path = /obj/item/circuitboard/machine/engine/heater/combustion
 
+// Keep previously researched designs printable in saved techwebs.
+/datum/design/board/stationtrauma_large_converter
+	parent_type = /datum/design/board/stationtrauma_converter
+	build_path = /obj/item/circuitboard/machine/engine/heater/combustion/large
+
+/datum/design/board/stationtrauma_plasma_converter
+	parent_type = /datum/design/board/stationtrauma_converter
+	build_path = /obj/item/circuitboard/machine/engine/heater/plasma_block
+
 /** One native pipe inlet, directed toward a separately installed physical nozzle. */
 /obj/machinery/atmospherics/components/unary/ship_engine_heater
 	name = "преобразователь тяги"
@@ -299,6 +317,19 @@
 	var/delivered_fraction = 0
 	/// Fraction of one converter's rated supply allotted by the central source.
 	var/flow_share = 1
+
+// Existing installations retain their native pipe layers and use the source's working fluid.
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/large
+
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/layer4
+	piping_layer = 4
+
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/large/layer4
+	piping_layer = 4
+
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/plasma
+
+/obj/machinery/atmospherics/components/unary/ship_engine_heater/plasma_block
 
 /obj/machinery/atmospherics/components/unary/ship_engine_heater/Initialize(mapload)
 	. = ..()
