@@ -58,7 +58,7 @@
 	var/datum/stationtrauma_overmap/space/map = vessel?.overmap
 	if(QDELETED(map))
 		return list()
-	var/list/data = map.navigation_chart_data()
+	var/list/data = map.navigation_chart_data(include_navigation = FALSE)
 	var/can_control = can_control_weapons(user)
 	data["can_control"] = can_control
 	data["scan_ready"] = can_control && !map.preparing && !map.relocating && !map.jump_target && world.time >= map.next_scan

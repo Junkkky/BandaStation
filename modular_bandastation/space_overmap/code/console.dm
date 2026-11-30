@@ -70,24 +70,24 @@
 	return overmap_console_status(user, ..())
 
 /** The ship's sensor chart, shared by the helm and fire-control stations. */
-/datum/stationtrauma_overmap/space/proc/navigation_chart_data()
+/datum/stationtrauma_overmap/space/proc/navigation_chart_data(include_navigation = TRUE, include_weapon_effects = TRUE)
 	var/datum/stationtrauma_overmap_sector/space/chart_sector = sector
 	return list(
 		"vessel_name" = vessel.name,
 		"au_scale" = ST_SPACE_AU_SCALE,
 		"sector" = chart_sector?.id, "sector_name" = chart_sector?.name,
 		"star" = list("x" = 0, "y" = 0, "name" = chart_sector?.star_name, "radius" = chart_sector?.star_radius || 10),
-		"celestial_bodies" = chart_sector?.celestial_bodies,
+		"celestial_bodies" = include_navigation ? chart_sector?.celestial_bodies : null,
 		"x" = pos_x, "y" = pos_y,
-		"vx" = velocity_x, "vy" = velocity_y, "trajectory" = predict_trajectory(),
+		"vx" = velocity_x, "vy" = velocity_y, "trajectory" = include_navigation ? predict_trajectory() : list(),
 		"course" = course,
 		"preparing" = preparing, "relocating" = relocating,
-		"routes" = known_sites(helm = TRUE), "path" = autopilot_path,
-		"zones" = encounter_data(), "terrain" = terrain_data(),
+		"routes" = include_navigation ? known_sites(helm = TRUE) : list(), "path" = include_navigation ? autopilot_path : null,
+		"zones" = include_navigation ? encounter_data() : list(), "terrain" = include_navigation ? terrain_data() : list(),
 		"ship_contacts" = ship_echo_data(),
-		"kinetic_shots" = kinetic_echo_data(),
+		"kinetic_shots" = include_weapon_effects ? kinetic_echo_data() : null,
 		"drop_pods" = drop_pod_echo_data(),
-		"impact_waves" = kinetic_impact_data(),
+		"impact_waves" = include_weapon_effects ? kinetic_impact_data() : null,
 		"shield_up" = vessel.combat_shield_active(),
 		"sensor_range" = sensor_range, "dock_range" = ST_SPACE_DOCK_RANGE, "jump_point_range" = ST_JUMP_POINT_RANGE,
 		"interference" = round(interference, 0.05),
@@ -120,7 +120,7 @@
 	var/datum/stationtrauma_ship_docking/boarding/capture = map.ship_docking
 	if(!istype(capture))
 		capture = null
-	var/list/data = map.navigation_chart_data()
+	var/list/data = map.navigation_chart_data(include_weapon_effects = FALSE)
 	data += list(
 		"status" = map.status,
 		"control_revision" = map.control_revision, "selected_biosignature" = map.selected_biosignature,
