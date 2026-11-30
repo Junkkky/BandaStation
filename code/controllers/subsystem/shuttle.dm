@@ -1070,6 +1070,11 @@ SUBSYSTEM_DEF(shuttle)
 /datum/controller/subsystem/shuttle/ui_data(mob/user)
 	var/list/data = list()
 	data["tabs"] = list("Status", "Templates", "Modification")
+	var/list/overmap_ships = list()
+	var/list/overmap_choices = SSstationtrauma_space_voyage.ship_template_choices()
+	for(var/label in overmap_choices)
+		overmap_ships += label
+	data["overmap_ships"] = overmap_ships
 
 	// Templates panel
 	data["templates"] = list()
