@@ -32,6 +32,8 @@ export function useHelm(data: NavigationData) {
   const lateral = lateralBlocked(data);
 
   const setThrottle = (value: number, button = false) => {
+    const limit = current.current.throttle_limit ?? 100;
+    value = Math.max(-limit, Math.min(limit, value));
     throttleOrder.current = { value, at: Date.now() };
     act('throttle', { value, button });
   };
@@ -40,14 +42,10 @@ export function useHelm(data: NavigationData) {
     const state = current.current;
     if (helmBlocked(state)) return;
     const prior = throttleOrder.current;
-    const value = Math.max(
-      -100,
-      Math.min(
-        100,
-        (Date.now() - prior.at < 1000 ? prior.value : state.throttle) + delta,
-      ),
+    setThrottle(
+      (Date.now() - prior.at < 1000 ? prior.value : state.throttle) + delta,
+      button,
     );
-    setThrottle(value, button);
   };
   const throttleStep = useRef(changeThrottle);
   throttleStep.current = changeThrottle;

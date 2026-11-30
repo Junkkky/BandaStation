@@ -6,9 +6,14 @@ import { useBackend } from '../backend';
 import { Window } from '../layouts';
 import { Chart } from './SpaceNavigation/Chart';
 import { ZoomKnob } from './SpaceNavigation/DisplayArt';
-import { type ChartData, distanceLabel } from './SpaceNavigation/types';
+import {
+  type ChartData,
+  distanceLabel,
+  radarStatusLabel,
+} from './SpaceNavigation/types';
 
 const zoomLevels = [1, 2, 4, 8] as const;
+const buttonRole = { role: 'button' };
 
 const sections = {
   bow: 'Нос',
@@ -155,9 +160,13 @@ function DropControl({ data }: { data: Data }) {
             <Button
               icon="satellite-dish"
               disabled={!data.scan_ready}
+              selected={!!data.radar?.active_enabled}
+              {...buttonRole}
+              aria-pressed={!!data.radar?.active_enabled}
+              tooltip={radarStatusLabel(data.radar)}
               onClick={() => act('scan')}
             >
-              Сканировать
+              Активный радар
             </Button>
           </div>
         </section>
