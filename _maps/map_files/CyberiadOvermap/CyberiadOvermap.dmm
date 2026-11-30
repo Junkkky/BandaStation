@@ -1,4 +1,12 @@
 //MAP CONVERTED BY dmm2tgm.py THIS HEADER COMMENT PREVENTS RECONVERSION, DO NOT REMOVE
+"aaa" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
+/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
+/obj/machinery/computer/stationtrauma_station_radar{
+	dir = 8
+	},
+/turf/open/floor/iron,
+/area/station/command/bridge_low)
 "aae" = (
 /obj/effect/turf_decal/siding/wood{
 	dir = 1
@@ -30693,10 +30701,6 @@
 /obj/effect/spawner/random/structure/crate,
 /turf/open/floor/catwalk_floor/iron_smooth,
 /area/station/maintenance/fore)
-"hgR" = (
-/obj/effect/decal/cleanable/dirt,
-/turf/open/floor/plating,
-/area/space/nearstation)
 "hgS" = (
 /turf/closed/wall,
 /area/station/hallway/primary/starboard/west)
@@ -70176,15 +70180,6 @@
 	},
 /turf/open/floor/carpet,
 /area/station/medical/psychology)
-"qoG" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
-/obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
-/obj/machinery/computer/stationtrauma_space_navigation{
-	use_power = 1;
-	dir = 8
-	},
-/turf/open/floor/iron,
-/area/station/command/bridge_low)
 "qoM" = (
 /turf/open/floor/iron,
 /area/station/hallway/primary/central)
@@ -103842,10 +103837,6 @@
 	},
 /turf/open/floor/iron/white,
 /area/station/science/robotics/lab)
-"ymh" = (
-/obj/machinery/computer/stationtrauma_station_radar,
-/turf/open/floor/iron,
-/area/station/command/bridge)
 
 (1,1,1) = {"
 doz
@@ -132500,7 +132491,7 @@ wOJ
 cRx
 cRx
 pfz
-qoG
+aaa
 pma
 pma
 sjj
@@ -199060,7 +199051,7 @@ iIl
 mUU
 cex
 fZj
-ymh
+owV
 aBi
 mXI
 gQe
