@@ -90,6 +90,8 @@
 
 /datum/stationtrauma_overmap_sector/space/home/Destroy()
 	QDEL_NULL(station_radar)
+	for(var/obj/machinery/computer/stationtrauma_station_radar/console as anything in station_radar_machines)
+		console.radar_network = null
 	station_radar_machines.Cut()
 	. = ..()
 	if(!QDELETED(configured_station_berth))
@@ -220,10 +222,6 @@
 			if(QDELETED(vessel) || QDELETED(navigation) || QDELETED(src))
 				return FALSE
 	navigation.exterior = exterior
-	for(var/area/ship_area as anything in vessel.shuttle_areas)
-		for(var/obj/machinery/computer/stationtrauma_space_navigation/console in ship_area)
-			if(vessel.is_in_shuttle_bounds(console))
-				console.vessel = vessel
 	navigation.encounter_x = navigation.pos_x
 	navigation.encounter_y = navigation.pos_y
 	navigation.preparing = FALSE

@@ -2,7 +2,6 @@
 #define ST_RADAR_EMISSION_MEMORY (12 SECONDS)
 #define ST_RADAR_EMISSION_CELL 120
 #define ST_RADAR_SHIP_EMISSION_RANGE 1200
-#define ST_RADAR_PULSE_ENERGY (8 KILO JOULES)
 
 /datum/stationtrauma_overmap
 	/// Earliest time another pulse can be sent at full power.
@@ -22,12 +21,9 @@
 	var/obj/machinery/device = radar_power_source()
 	if(!device)
 		return 0
-	var/energy = min(device.available_energy(), ST_RADAR_PULSE_ENERGY)
-	if(energy < ST_RADAR_PULSE_ENERGY * ST_RADAR_MIN_ACTIVE_POWER)
-		return 0
 	if(pay)
-		energy = device.use_energy(energy)
-	return energy / ST_RADAR_PULSE_ENERGY
+		return device.use_energy(ST_RADAR_PULSE_ENERGY, force = FALSE) == ST_RADAR_PULSE_ENERGY
+	return device.available_energy() >= ST_RADAR_PULSE_ENERGY
 
 /// Use the same refractory period for all consoles even when the mode is toggled.
 /datum/stationtrauma_overmap/proc/radar_cooldown_left(power_fraction)
@@ -50,7 +46,6 @@
 	if(!can_toggle_active_radar())
 		return FALSE
 	active_radar_enabled = !active_radar_enabled
-	SSstationtrauma_console_data.invalidate(src)
 	return TRUE
 
 /datum/stationtrauma_overmap/proc/can_toggle_active_radar()
@@ -105,6 +100,12 @@
 	var/x = floor(source.pos_x / ST_RADAR_EMISSION_CELL) * ST_RADAR_EMISSION_CELL + ST_RADAR_EMISSION_CELL / 2
 	var/y = floor(source.pos_y / ST_RADAR_EMISSION_CELL) * ST_RADAR_EMISSION_CELL + ST_RADAR_EMISSION_CELL / 2
 	radar_emissions[REF(source)] = list("x" = x, "y" = y, "expires" = world.time + ST_RADAR_EMISSION_MEMORY)
+	return TRUE
+
+/datum/stationtrauma_overmap/space/receive_radar_pulse(datum/stationtrauma_overmap/source)
+	. = ..()
+	if(.)
+		invalidate_console_snapshot()
 
 /datum/stationtrauma_overmap/proc/prune_radar_emissions()
 	for(var/id in radar_emissions)
@@ -154,7 +155,7 @@
 	return passive_radar_range() > 0 && !!radar_power_source()
 
 /datum/stationtrauma_overmap/space/radar_power_source()
-	if(!is_operational() || jump_target)
+	if(!is_operational() || jump_target || jump_phase)
 		return null
 	for(var/obj/machinery/computer/stationtrauma_space_navigation/device as anything in vessel.radar_consoles)
 		if(!QDELETED(device) && device.anchored && !device.panel_open && device.is_operational && vessel.shuttle_areas[get_area(device)])
@@ -165,7 +166,20 @@
 	if(!vessel?.combat_power_managed)
 		return ..()
 	var/obj/machinery/stationtrauma_combat_power/distributor = vessel.combat_power_ref?.resolve()
-	return distributor?.can_route(vessel) ? distributor.active_radar_fraction : 0
+	if(!distributor?.can_route(vessel))
+		return 0
+	if(pay)
+		if(distributor.radar_charge < ST_RADAR_PULSE_ENERGY)
+			return 0
+		distributor.radar_charge -= ST_RADAR_PULSE_ENERGY
+	return distributor.active_radar_fraction
+
+/datum/stationtrauma_overmap/space/radar_cooldown_left(power_fraction)
+	. = ..()
+	var/obj/machinery/stationtrauma_combat_power/distributor = vessel?.combat_power_ref?.resolve()
+	if(distributor && power_fraction >= ST_RADAR_MIN_ACTIVE_POWER)
+		var/charging_seconds = (ST_RADAR_PULSE_ENERGY - distributor.radar_charge) / (ST_RADAR_ACTIVE_POWER * power_fraction)
+		return max(., charging_seconds * (1 SECONDS))
 
 /// Stopping the request remains possible when the equipment has lost power.
 /datum/stationtrauma_overmap/space/can_toggle_active_radar()
@@ -201,6 +215,14 @@
 	radar_lock_id = null
 	return had_lock
 
+/datum/stationtrauma_overmap/space/forget_radar_contact(id, emitter)
+	. = ..()
+	if(radar_lock_id == id)
+		clear_radar_lock(lost = TRUE)
+		. = TRUE
+	if(.)
+		invalidate_console_snapshot()
+
 /datum/stationtrauma_overmap/space/proc/update_radar_lock()
 	if(radar_lock_id && !radar_track(radar_lock_id))
 		clear_radar_lock(lost = TRUE)
@@ -222,9 +244,9 @@
 /datum/stationtrauma_overmap/space/proc/reset_radar_sector()
 	clear_radar_lock(lost = TRUE)
 	radar_emissions.Cut()
-	// The star, sector and celestial bodies live in the static payload; a jump replaces them.
-	for(var/obj/machinery/console as anything in vessel?.overmap_consoles)
-		if(!QDELETED(console))
-			console.refresh_overmap_static_data()
+	invalidate_console_snapshot()
 
-#undef ST_RADAR_PULSE_ENERGY
+#undef ST_RADAR_ACTIVE_MULTIPLIER
+#undef ST_RADAR_EMISSION_MEMORY
+#undef ST_RADAR_EMISSION_CELL
+#undef ST_RADAR_SHIP_EMISSION_RANGE

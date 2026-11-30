@@ -129,6 +129,7 @@ export type NavigationData = Position & {
   sector: string;
   sector_name: string;
   jumping: BooleanLike;
+  can_cancel_jump?: BooleanLike;
   /** Share of the current bluespace jump flown, 0-1, or null outside one */
   jump_progress: number | null;
   /** Seconds left in the current jump, or null outside one */

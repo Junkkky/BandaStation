@@ -110,7 +110,7 @@ function DropControl({ data }: { data: Data }) {
     ship?.identity?.callsign ||
     (ship ? `Контакт ${ship.id}` : 'Цель не выбрана');
   const blocker = !data.launch_ready
-    ? 'Пуск доступен в свободном полёте'
+    ? 'Пуск недоступен в текущем режиме полёта'
     : !launcher
       ? 'На борту нет пусковых установок'
       : !launcher.operational
@@ -125,11 +125,13 @@ function DropControl({ data }: { data: Data }) {
               ? 'Загрузите капсулу'
               : !target
                 ? 'Выберите корабль или станцию на карте'
-                : distance !== null && distance > data.launch_range
-                  ? 'Цель вне дальности пуска'
-                  : !landingSection
-                    ? 'Выберите секцию корпуса'
-                    : '';
+                : ship && !ship.trackable
+                  ? 'Нет устойчивого радиолокационного контакта'
+                  : distance !== null && distance > data.launch_range
+                    ? 'Цель вне дальности пуска'
+                    : !landingSection
+                      ? 'Выберите секцию корпуса'
+                      : '';
 
   return (
     <main className="SpaceNavigation ShipWeapons ShipDropPods">

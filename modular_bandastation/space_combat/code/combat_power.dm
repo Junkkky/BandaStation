@@ -21,9 +21,13 @@
 	var/allocation_revision = 0
 	/// Thrust ceiling paid for by the drive regulators in the last power interval.
 	var/engine_limit = 0
+	/// Capacity to start the regulators, sampled on the same power interval as their running grant.
+	var/start_engine_limit = 0
 	/// Fractions of the rated radar loads paid in the last power interval.
 	var/passive_radar_fraction = 0
 	var/active_radar_fraction = 0
+	/// Energy reserved for the next pulse by the Systems allocation.
+	var/radar_charge = 0
 	/// Total power supplied on the equipment grid in the last interval, before ordinary loads.
 	var/bus_watts = 0
 	var/available_watts = 0
@@ -46,10 +50,11 @@
 /obj/machinery/stationtrauma_combat_power/connect_to_shuttle(mapload, obj/docking_port/mobile/port, obj/docking_port/stationary/dock)
 	. = ..()
 	var/obj/docking_port/mobile/stationtrauma_space/ship = vessel_ref?.resolve()
-	if(ship?.combat_power_ref?.resolve() == src)
+	if(ship && ship.combat_power_ref == weak_reference)
+		if(port == ship && ship.is_in_shuttle_bounds(src) && ship.shuttle_areas[get_area(src)])
+			return
 		ship.combat_power_ref = null
-		var/obj/machinery/stationtrauma_ship_shield/old_shield = ship.combat_shield_ref?.resolve()
-		old_shield?.update_appearance(UPDATE_ICON_STATE)
+		cut_power(ship)
 	vessel_ref = null
 	if(!istype(port, /obj/docking_port/mobile/stationtrauma_space))
 		return
@@ -66,11 +71,26 @@
 	connect_to_shuttle(FALSE, null)
 	return ..()
 
+/obj/machinery/stationtrauma_combat_power/on_set_machine_stat(old_value)
+	. = ..()
+	if(!is_operational)
+		cut_power(vessel_ref?.resolve())
+
+/// Revoke every live grant when the distributor loses its hull or its supply.
+/obj/machinery/stationtrauma_combat_power/proc/cut_power(obj/docking_port/mobile/stationtrauma_space/ship)
+	bus_watts = available_watts = shield_watts = system_watts = weapon_watts = 0
+	engine_limit = start_engine_limit = passive_radar_fraction = active_radar_fraction = radar_charge = 0
+	var/obj/machinery/stationtrauma_ship_shield/shield = ship?.combat_shield_ref?.resolve()
+	shield?.set_raised(FALSE)
+	var/obj/machinery/computer/stationtrauma_stealth/cloak = ship?.overmap?.stealth_equipment(requested_only = TRUE)
+	if(cloak && !cloak.admin_cloak)
+		cloak.disable_cloak()
+
 /obj/machinery/stationtrauma_combat_power/proc/can_route(obj/docking_port/mobile/stationtrauma_space/ship)
 	if(QDELETED(ship) || !anchored || panel_open || !is_operational || vessel_ref?.resolve() != ship || !ship.is_in_shuttle_bounds(src) || !ship.shuttle_areas[get_area(src)])
 		return FALSE
 	var/area/home = get_area(src)
-	return home?.requires_power && home.apc?.operating && !!home.apc.terminal?.powernet
+	return home?.requires_power && home.apc?.operating && home.apc.terminal?.powernet?.avail > 0
 
 /** Apply an entire allocation as one operation. A circuit can be set to zero. */
 /obj/machinery/stationtrauma_combat_power/proc/set_allocation(shields, systems, weapons, revision)
@@ -92,7 +112,13 @@
 	weapon_share = weapons
 	allocation_revision++
 	var/passive_watts = ship?.overmap?.radar_power_source() ? ST_RADAR_PASSIVE_POWER : 0
-	engine_limit = min(engine_limit, max(0, bus_watts * system_share / 100 - passive_watts) / ST_COMBAT_ENGINE_POWER)
+	var/system_budget = min(bus_watts * system_share / 100, available_watts)
+	var/obj/machinery/computer/stationtrauma_stealth/cloak = ship?.overmap?.stealth_equipment(requested_only = TRUE)
+	if(cloak?.paid_watts > max(0, system_budget - passive_watts))
+		cloak.disable_cloak()
+	var/engine_ceiling = max(0, system_budget - passive_watts - (cloak?.paid_watts || 0)) / ST_COMBAT_ENGINE_POWER
+	engine_limit = min(engine_limit, engine_ceiling)
+	start_engine_limit = min(start_engine_limit, engine_ceiling)
 	var/obj/machinery/stationtrauma_ship_shield/shield = ship?.combat_shield_ref?.resolve()
 	if(shield && bus_watts * shields / 100 < ST_SHIP_SHIELD_HOLD_POWER)
 		shield.set_raised(FALSE)
@@ -101,11 +127,8 @@
 /obj/machinery/stationtrauma_combat_power/process_late(seconds_per_tick)
 	var/obj/docking_port/mobile/stationtrauma_space/ship = vessel_ref?.resolve()
 	var/obj/machinery/stationtrauma_ship_shield/shield = ship?.combat_shield_ref?.resolve()
-	bus_watts = available_watts = shield_watts = system_watts = weapon_watts = 0
-	passive_radar_fraction = active_radar_fraction = 0
 	if(seconds_per_tick <= 0 || !can_route(ship))
-		engine_limit = 0
-		shield?.receive_power(0, seconds_per_tick)
+		cut_power(ship)
 		return
 
 	var/area/home = get_area(src)
@@ -116,7 +139,7 @@
 	var/has_radar = !!map?.radar_power_source()
 	var/passive_rating = ST_RADAR_PASSIVE_POWER * seconds_per_tick
 	var/passive_energy = has_radar ? min(budget, system_capacity, passive_rating) : 0
-	var/obj/machinery/computer/stationtrauma_stealth/cloak = map?.stealth_equipment()
+	var/obj/machinery/computer/stationtrauma_stealth/cloak = map?.stealth_equipment(requested_only = TRUE)
 	var/cloak_demand = cloak?.cloak_power_demand(seconds_per_tick) || 0
 	var/remaining = budget - passive_energy
 	var/cloak_energy = cloak_demand <= min(remaining, system_capacity - passive_energy) ? cloak_demand : 0
@@ -140,22 +163,27 @@
 		requested -= shield_energy
 		shield_energy = 0
 	var/delivered = requested ? min(1, remaining / requested) : 0
+	// radar_can_emit reads the receiver fraction for this same interval. A failed debit revokes both grants.
+	passive_radar_fraction = passive_energy / passive_rating
 	var/active_rating = ST_RADAR_ACTIVE_POWER * seconds_per_tick
-	var/active_energy = 0
-	if(passive_energy && !map.quiet_phase && map.active_radar_enabled && !map.preparing && !map.relocating)
-		active_energy = min(active_rating, remaining - requested * delivered, system_capacity - passive_energy - cloak_energy - engine_energy * delivered)
-		if(active_energy < active_rating * ST_RADAR_MIN_ACTIVE_POWER)
-			active_energy = 0
+	var/active_capacity = 0
+	if(passive_energy && map.active_radar_enabled && map.radar_can_emit())
+		active_capacity = min(active_rating, remaining - requested * delivered, system_capacity - passive_energy - cloak_energy - engine_energy * delivered)
+		if(active_capacity < active_rating * ST_RADAR_MIN_ACTIVE_POWER)
+			active_capacity = 0
+	var/active_energy = min(active_capacity, max(0, ST_RADAR_PULSE_ENERGY - radar_charge))
 	var/total = passive_energy + cloak_energy + requested * delivered + active_energy
 	if(total && !use_energy(min(budget, total), ignore_apc = TRUE, force = FALSE))
-		passive_energy = cloak_energy = active_energy = delivered = 0
-	passive_radar_fraction = passive_energy / passive_rating
-	active_radar_fraction = active_energy / active_rating
+		cut_power(ship)
+		return
+	active_radar_fraction = active_capacity / active_rating
+	radar_charge = min(ST_RADAR_PULSE_ENERGY, radar_charge + active_energy)
+	start_engine_limit = min(engine_capacity, remaining) / engine_rating
 
 	engine_limit = engine_energy > 0 ? engine_capacity * delivered / engine_rating : 0
 	if(map?.quiet_phase && !engine_demand)
 		// Keep enough headroom to accept the first thrust order while coasting.
-		engine_limit = min(engine_capacity, remaining) / engine_rating
+		engine_limit = start_engine_limit
 	bus_watts = bus_capacity / seconds_per_tick
 	available_watts = budget / seconds_per_tick
 	system_watts = (passive_energy + cloak_energy + engine_energy * delivered + active_energy) / seconds_per_tick
@@ -174,11 +202,7 @@
 	var/obj/machinery/stationtrauma_combat_power/distributor = combat_power_ref?.resolve()
 	if(!distributor?.can_route(src))
 		return 0
-	if(available)
-		var/passive_watts = overmap?.radar_power_source() ? ST_RADAR_PASSIVE_POWER : 0
-		var/budget = min(distributor.bus_watts * distributor.system_share / 100, distributor.available_watts)
-		return clamp((budget - passive_watts - (overmap?.stealth_equipment()?.paid_watts || 0)) / ST_COMBAT_ENGINE_POWER, 0, 1)
-	return distributor.engine_limit
+	return available ? distributor.start_engine_limit : distributor.engine_limit
 
 /obj/docking_port/mobile/stationtrauma_space/proc/combat_shield_active()
 	var/obj/machinery/stationtrauma_ship_shield/shield = combat_shield_ref?.resolve()
@@ -249,6 +273,7 @@
 			gun_capacity += gun.capacitor_capacity
 	var/online = bus.can_route(ship)
 	return list(
+		"missing" = FALSE,
 		"vessel" = ship?.name,
 		"online" = online,
 		"revision" = bus.allocation_revision,

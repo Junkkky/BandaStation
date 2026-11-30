@@ -21,6 +21,7 @@
 /obj/machinery/computer/stationtrauma_stealth
 	name = "установка радиолокационной маскировки"
 	desc = "Ослабляет отражённый радиолокационный сигнал корпуса. Управляется с консоли боевого питания."
+	processing_flags = START_PROCESSING_MANUALLY
 	icon_screen = "shuttle"
 	icon_keyboard = "tech_key"
 	circuit = /obj/item/circuitboard/computer/stationtrauma_stealth
@@ -75,7 +76,7 @@
 	. = ..()
 	var/obj/docking_port/mobile/stationtrauma_space/old_hull = vessel_ref?.resolve()
 	var/obj/docking_port/mobile/stationtrauma_space/hull = port
-	if(!istype(hull) || !hull.shuttle_areas[get_area(src)])
+	if(!istype(hull) || !hull.shuttle_areas[get_area(src)] || !hull.is_in_shuttle_bounds(src))
 		hull = null
 	if(old_hull == hull)
 		return
@@ -112,7 +113,7 @@
 
 /obj/machinery/computer/stationtrauma_stealth/proc/hardware_status()
 	var/obj/docking_port/mobile/stationtrauma_space/hull = vessel_ref?.resolve()
-	if(QDELETED(hull) || !anchored || panel_open || !hull.shuttle_areas[get_area(src)] || (machine_stat & (BROKEN | MAINT)))
+	if(QDELETED(hull) || !anchored || panel_open || !hull.shuttle_areas[get_area(src)] || !hull.is_in_shuttle_bounds(src) || (machine_stat & (BROKEN | MAINT)))
 		return "broken"
 	if(admin_cloak)
 		return "ready"
@@ -161,6 +162,7 @@
 			return FALSE
 	cloak_requested = TRUE
 	activate_at = world.time + activation_delay
+	begin_processing()
 	if(admin_cloak)
 		cloaked = TRUE
 		update_field(hull)
@@ -169,6 +171,7 @@
 /obj/machinery/computer/stationtrauma_stealth/proc/disable_cloak()
 	if(!cloak_requested)
 		return FALSE
+	end_processing()
 	cloak_requested = FALSE
 	cloaked = FALSE
 	activate_at = 0
@@ -213,12 +216,11 @@
 		field_disruption = null
 		if(hull.combat_shield_active())
 			field_disruption = "shields"
-		else if(hull.engines_running && hull.overmap)
-			var/thrust = hull.overmap.commanded_thrust()
+		else
 			var/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/core = hull.fusion_core?.resolve()
-			if(thrust > 0 && core?.overdrive_active())
+			if(core?.overdrive_active())
 				field_disruption = "overdrive"
-			else if(thrust > 0.25)
+			else if(hull.engines_running && hull.overmap && hull.overmap.commanded_thrust() * hull.overmap.engine_fraction() > 0.25)
 				field_disruption = "thrust"
 		if(field_disruption)
 			recover_at = 0
@@ -229,13 +231,13 @@
 		field_visibility = visibility
 		hull.overmap?.radar_stealth_changed(visibility == ST_RADAR_HIDDEN)
 
-/datum/stationtrauma_overmap/space/proc/stealth_equipment()
+/datum/stationtrauma_overmap/space/proc/stealth_equipment(requested_only = FALSE)
 	RETURN_TYPE(/obj/machinery/computer/stationtrauma_stealth)
 	var/obj/machinery/computer/stationtrauma_stealth/fallback
 	for(var/obj/machinery/computer/stationtrauma_stealth/device as anything in vessel?.stealth_devices)
 		if(device.cloak_requested)
 			return device
-		if(!fallback || (fallback.hardware_status() != "ready" || world.time < fallback.ready_at))
+		if(!requested_only && (!fallback || fallback.hardware_status() != "ready" || world.time < fallback.ready_at))
 			fallback = device
 	return fallback
 
@@ -264,16 +266,17 @@
 
 /datum/stationtrauma_overmap/space/proc/radar_stealth_changed(absolute = FALSE)
 	var/vessel_id = vessel.shuttle_id
-	var/emitter = absolute ? REF(src) : null
+	if(absolute)
+		sector?.purge_sensor_traces(vessel_id, src)
+		return
 	for(var/id in sector?.ships)
-		var/datum/stationtrauma_overmap/observer = sector.ships[id]
-		if(absolute)
-			observer.radar_emissions -= emitter
-			observer.ship_observations -= vessel_id
-		var/datum/stationtrauma_overmap/space/pilot = observer
-		if(istype(pilot) && pilot.radar_lock_id == vessel_id)
+		var/datum/stationtrauma_overmap/space/pilot = sector.ships[id]
+		if(!istype(pilot))
+			continue
+		if(pilot.ship_observations[vessel_id])
+			pilot.invalidate_console_snapshot()
+		if(pilot.radar_lock_id == vessel_id)
 			pilot.update_radar_lock()
 	var/datum/stationtrauma_overmap_sector/space/home/home = sector
-	if(absolute && istype(home) && home.station_radar)
-		home.station_radar.radar_emissions -= emitter
-		home.station_radar.ship_observations -= vessel_id
+	if(istype(home) && home.station_radar?.ship_observations[vessel_id])
+		home.invalidate_station_radar_chart()

@@ -1,6 +1,7 @@
 #define ST_PLASMA_FLOW 2.6
 #define ST_PLASMA_TEMPERATURE 600
-#define ST_PLASMA_POWER (300 KILO WATTS)
+#define ST_PLASMA_HEATER_POWER (170 KILO WATTS)
+#define ST_PLASMA_TURBINE_POWER (300 KILO WATTS)
 /// One quarter of the intake powers the turbine, the rest feeds the nozzles.
 #define ST_PLASMA_FUEL_RATE (ST_PLASMA_FLOW / 0.75)
 /// Casing heat input after the block is comfortably above the minimum operating temperature.
@@ -10,12 +11,12 @@
 #define ST_PLASMA_BOOST_FLOW 1.5
 #define ST_PLASMA_BOOST_THRUST 1.35
 
-/** The plasma turbine uses the existing ship-core control and pipe contract. */
+/** Electric plasma compressor supplied by the cable under its centre. */
 /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma
-	name = "?????????? ???????"
-	desc = "??????? ????? ?????? ??? ????????? ????????????? ? ?????? ?????????? ????????? ? ??????."
-	connection_description = "??? ?????????????? ??????? ? ??????????? EAST ?????? ????????? ? ???????? ??????, ??????? ??? ?????? ????. ?????? ??? ??????? ????????? ????????? ???????."
-	port_reach = 1
+	name = "плазменный тяговый блок"
+	desc = "Электрический компрессор нагревает плазму для корабельных сопел."
+	connection_description = "Кабель под центром блока питает нагреватель. Плазма поступает с тыльной стороны и выходит нагретой со стороны сопла."
+	is_electric = TRUE
 	dir = EAST
 	icon = 'icons/obj/machines/engine/turbine.dmi'
 	icon_state = "core_rotor"
@@ -26,9 +27,9 @@
 	bound_height = 32
 	sleeve_origin = 0
 	circuit = /obj/item/circuitboard/machine/stationtrauma_plasma_core
-	injection_limit = ST_PLASMA_FUEL_RATE * ST_PLASMA_BOOST_FLOW
+	injection_limit = ST_PLASMA_FLOW * ST_PLASMA_BOOST_FLOW
 	integrity_failure = 0.5
-	nominal_power = ST_PLASMA_POWER
+	nominal_power = ST_PLASMA_HEATER_POWER
 	propellant_gas = /datum/gas/plasma
 	propellant_temperature = ST_PLASMA_TEMPERATURE
 	converter_flow = ST_PLASMA_FLOW / 3
@@ -47,7 +48,19 @@
 	/// Prevent recursive destruction while the catastrophic failure vents the remaining gas.
 	var/rupturing = FALSE
 	/// Keep the gas ports perpendicular to the long axis of the turbine casing.
-	var/side_ports = TRUE
+	var/side_ports = FALSE
+
+/// Fuel-burning generator with side ports, distinct from the SMES-powered compressor.
+/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/turbine
+	name = "плазменная турбина"
+	desc = "Сжигает часть поданной плазмы для выработки электричества и подаёт оставшуюся горячую плазму к соплам."
+	connection_description = "Газовые порты расположены по бокам ротора. Кабель под центром турбины принимает выработанную энергию."
+	circuit = /obj/item/circuitboard/machine/stationtrauma_plasma_turbine
+	is_electric = FALSE
+	side_ports = TRUE
+	port_reach = 1
+	nominal_power = ST_PLASMA_TURBINE_POWER
+	injection_limit = ST_PLASMA_FUEL_RATE * ST_PLASMA_BOOST_FLOW
 
 /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/set_init_directions()
 	if(!side_ports)
@@ -139,10 +152,17 @@
 	if(!QDELETED(src) && leaking && seconds_per_tick > 0)
 		leak_gas(seconds_per_tick)
 
-/// Casing heat from the real burn, with extra retention around ignition.
-/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/thermal_watts()
+/// Heat retained in the casing while the plasma installation warms up.
+/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/proc/casing_heat_rating()
 	var/warmup = clamp((working_heat + 25 - heat) / 25, 0, 1)
-	var/holding = (ST_PLASMA_HOLD_POWER + ST_PLASMA_WARMUP_POWER * warmup) * min(1, output / (ST_CORE_IDLE_LEVEL / 100))
+	return ST_PLASMA_HOLD_POWER + ST_PLASMA_WARMUP_POWER * warmup
+
+/// Casing heat from gas combustion or the actual electrical heating load.
+/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/thermal_watts()
+	var/holding = casing_heat_rating()
+	if(is_electric)
+		return min(power_draw, holding)
+	holding *= min(1, output / (ST_CORE_IDLE_LEVEL / 100))
 	return holding + 4500 * output + 19000 * max(0, output - 1)
 
 /** A critically overheated plasma casing can vent its pipe gas. */
@@ -150,8 +170,43 @@
 	leaking = TRUE
 	return ..()
 
-/** Burn part of the intake for power, leaving the remainder hot for the nozzles. */
+/** Pay for the casing heater, compression and the temperature rise of the actual gas parcel. */
 /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/deliver(seconds_per_tick)
+	if(!parents[1] || !parents[2] || !nodes[1] || !nodes[2] || target <= 0)
+		return
+	var/obj/structure/cable/cable = locate() in loc
+	var/budget = min(cable?.surplus() || 0, nominal_power * (overdrive ? ST_PLASMA_BOOST_FLOW : 1) * seconds_per_tick)
+	if(budget <= 0)
+		return
+	var/casing_energy = min(budget, casing_heat_rating() * seconds_per_tick)
+	cable.add_load(casing_energy)
+	power_draw = casing_energy / seconds_per_tick
+	budget -= casing_energy
+	var/datum/gas_mixture/outlet = airs[2]
+	if(budget <= 0 || outlet.return_pressure() >= ST_CORE_EXHAUST_PRESSURE)
+		return
+	var/datum/gas_mixture/inlet = airs[1]
+	var/flow = min(injection_limit, ST_PLASMA_FLOW * target / 100 * (overdrive ? ST_PLASMA_BOOST_FLOW : 1))
+	var/compression_per_mole = (5 KILO WATTS) / ST_PLASMA_FLOW
+	var/moles = min(flow * seconds_per_tick, budget / compression_per_mole)
+	var/datum/gas_mixture/parcel = moles > 0 ? inlet.remove_specific(/datum/gas/plasma, moles) : null
+	if(!parcel)
+		return
+	var/compression = parcel.moles[/datum/gas/plasma] * compression_per_mole
+	var/capacity = parcel.heat_capacity()
+	var/heating = min(max(0, budget - compression), max(0, propellant_temperature - parcel.temperature) * capacity)
+	if(capacity > 0)
+		parcel.temperature += heating / capacity
+	cable.add_load(compression + heating)
+	power_draw += (compression + heating) / seconds_per_tick
+	fuel_flow = parcel.moles[/datum/gas/plasma] / seconds_per_tick
+	output = fuel_flow / ST_PLASMA_FLOW
+	outlet.merge(parcel)
+	qdel(parcel)
+	update_parents()
+
+/** Burn part of the intake for power, leaving the remainder hot for the nozzles. */
+/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/turbine/deliver(seconds_per_tick)
 	if(!parents[1] || !nodes[1])
 		return
 	var/datum/gas_mixture/inlet = airs[1]
@@ -165,8 +220,7 @@
 	fuel_flow = parcel.moles[/datum/gas/plasma] / seconds_per_tick
 	output = fuel_flow / (venting ? ST_PLASMA_FUEL_RATE : ST_PLASMA_FUEL_RATE * 0.25)
 	var/obj/structure/cable/cable = locate() in loc
-	if(cable?.powernet)
-		cable.powernet.newavail += power_to_energy(nominal_power * output)
+	cable?.add_avail(nominal_power * output * seconds_per_tick)
 	if(venting)
 		parcel.adjust_gas(/datum/gas/plasma, -fuel_flow * 0.25 * seconds_per_tick)
 		parcel.temperature = max(parcel.temperature, ST_PLASMA_TEMPERATURE)
@@ -179,11 +233,10 @@
 
 /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/ui_data(mob/user)
 	. = ..()
-	.["fuel_label"] = "?????? ??????"
-	.["exhaust_label"] = "?????????? ??????"
+	.["fuel_label"] = "Подача плазмы"
+	.["exhaust_label"] = "Магистраль плазмы"
 	.["max_level"] = 100
-	.["power"] = round(nominal_power * output / (1 KILO WATTS), 0.1)
-	.["injection_max"] = ST_PLASMA_FUEL_RATE * ST_PLASMA_BOOST_FLOW
+	.["injection_max"] = initial(injection_limit)
 	.["leaking"] = leaking
 
 /** Keep the shared controls, with plasma-specific injector and manual limits. */
@@ -195,7 +248,7 @@
 	if(action == "level")
 		level = clamp(round(params["value"]), 0, 100)
 	else
-		injection_limit = clamp(params["value"], 0, ST_PLASMA_FUEL_RATE * ST_PLASMA_BOOST_FLOW)
+		injection_limit = clamp(params["value"], 0, initial(injection_limit))
 	return TRUE
 
 /** A breached block spills its own gas into the actual compartment, where native plasma fire needs oxygen. */
@@ -236,7 +289,7 @@
 	qdel(src)
 	explosion(ground, devastation_range = 1, heavy_impact_range = 3, light_impact_range = 5, flame_range = 4)
 
-/** Rebuildable plasma turbine. */
+/** Rebuildable electrical conditioning block. */
 /obj/item/circuitboard/machine/stationtrauma_plasma_core
 	name = "плазменный тяговый блок"
 	greyscale_colors = CIRCUIT_COLOR_ENGINEERING
@@ -249,7 +302,16 @@
 	name = "Плата плазменного тягового блока"
 	build_path = /obj/item/circuitboard/machine/stationtrauma_plasma_core
 
-/** Converter board for the central plasma block. */
+/obj/item/circuitboard/machine/stationtrauma_plasma_turbine
+	parent_type = /obj/item/circuitboard/machine/stationtrauma_plasma_core
+	name = "плазменная турбина"
+	build_path = /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/turbine
+
+/datum/design/board/stationtrauma_plasma_turbine
+	parent_type = /datum/design/board/stationtrauma_engine
+	name = "Плата плазменной турбины"
+	build_path = /obj/item/circuitboard/machine/stationtrauma_plasma_turbine
+
 /** Electrical compressor recordings already supplied by the build. */
 /datum/looping_sound/stationtrauma_fusion/plasma
 	start_sound = 'sound/machines/generator/generator_start.ogg'
@@ -266,7 +328,8 @@
 
 #undef ST_PLASMA_FLOW
 #undef ST_PLASMA_TEMPERATURE
-#undef ST_PLASMA_POWER
+#undef ST_PLASMA_HEATER_POWER
+#undef ST_PLASMA_TURBINE_POWER
 #undef ST_PLASMA_FUEL_RATE
 #undef ST_PLASMA_HOLD_POWER
 #undef ST_PLASMA_WARMUP_POWER

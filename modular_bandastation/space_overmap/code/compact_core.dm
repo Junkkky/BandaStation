@@ -30,7 +30,7 @@
 	name = "компактное каталитическое ядро"
 	desc = "Синтез водорода, катализируемый испарённой плазмой. Питает сеть корабля через кабель под собой и подаёт горячую плазму к плазменным преобразователям тяги."
 	connection_description = "Водород поступает с тыльной стороны, горячая плазма выходит со стороны излучателя к плазменным преобразователям. Листы плазмы загружаются вручную. Электричество идёт в кабель под ядром."
-	side_ports = FALSE
+	is_electric = FALSE
 	icon = 'modular_bandastation/space_overmap/icons/compact_core.dmi'
 	icon_state = "core"
 	bound_x = 0
@@ -118,8 +118,7 @@
 	fuel_flow = hydrogen / seconds_per_tick
 	output = fuel_flow / fuel_per_output
 	var/obj/structure/cable/cable = locate() in loc
-	if(cable?.powernet)
-		cable.powernet.newavail += power_to_energy(ST_COMPACT_POWER * output)
+	cable?.add_avail(nominal_power * output * seconds_per_tick)
 	var/datum/gas_mixture/outlet = airs[2]
 	if(!parents[2] || !nodes[2] || outlet.return_pressure() >= ST_CORE_EXHAUST_PRESSURE)
 		update_parents()
@@ -177,8 +176,6 @@
 
 /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/compact/ui_data(mob/user)
 	. = ..()
-	.["electric"] = FALSE
-	.["power"] = round(ST_COMPACT_POWER * output / (1 KILO WATTS), 0.1)
 	.["coolant_heat"] = round(coolant_heat_watts / (1 KILO WATTS), 0.01)
 	.["injection_max"] = ST_COMPACT_HYDROGEN_RATE * ST_COMPACT_OVERDRIVE_OUTPUT * ST_COMPACT_OVERDRIVE_FUEL
 	.["fuel_label"] = "Впрыск водорода"

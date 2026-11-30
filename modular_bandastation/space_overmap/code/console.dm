@@ -41,6 +41,7 @@
 		/datum/design/board/stationtrauma_converter,
 		/datum/design/board/stationtrauma_ship_generator,
 		/datum/design/board/stationtrauma_plasma_core,
+		/datum/design/board/stationtrauma_plasma_turbine,
 		/datum/design/board/stationtrauma_compact_core,
 	)
 
@@ -71,7 +72,7 @@
 
 /obj/machinery/computer/stationtrauma_space_navigation/ui_interact(mob/user, datum/tgui/ui)
 	. = ..()
-	var/datum/tgui/window = open_overmap_console(user, ui, "SpaceNavigation")
+	var/datum/tgui/window = open_overmap_console(user, ui, "SpaceNavigation", window_type = /datum/tgui/overmap_chart)
 	if(window)
 		apply_overmap_console_refresh(window)
 
@@ -82,7 +83,7 @@
 		return FALSE
 	var/datum/stationtrauma_overmap_sector/space/sector = map.sector
 	return map.helm_engaged || map.autopilot || map.planning || map.preparing || map.relocating \
-		|| map.approach_started || map.arrival_pending || map.jump_target || map.ship_docking \
+		|| map.approach_started || map.arrival_pending || map.jump_phase || map.ship_docking \
 		|| map.speed > ST_NAV_STOPPED_SPEED || map.active_radar_enabled || map.next_scan > world.time \
 		|| !!map.boarding_attempt || !!map.docked?.landing || !!map.quiet_phase \
 		|| length(sector?.kinetic_shots) || length(sector?.kinetic_impacts) || length(sector?.active_drop_pods)
@@ -106,31 +107,9 @@
 		"dock_range" = ST_SPACE_DOCK_RANGE, "jump_point_range" = ST_JUMP_POINT_RANGE,
 	)
 
-/// Display-only sensor and effect data shared by every open console on this hull.
-/datum/stationtrauma_overmap/space/proc/build_console_snapshot()
-	return list(
-		"ship_contacts" = ship_echo_data(),
-		"kinetic_shots" = kinetic_echo_data(),
-		"impact_waves" = kinetic_impact_data(),
-		"drop_pods" = drop_pod_echo_data(),
-		"emissions" = radar_emission_data(),
-	)
-
-/// A shot, scan or new contact must show immediately instead of waiting for the next cycle.
-/datum/stationtrauma_overmap/space/proc/invalidate_console_snapshot()
-	SSstationtrauma_console_data.invalidate(src)
-
 /** The ship's sensor chart, shared by the helm and fire-control stations. */
 /datum/stationtrauma_overmap/space/proc/navigation_chart_data(include_navigation = TRUE, include_weapon_effects = TRUE)
-	var/list/snapshot = SSstationtrauma_console_data.snapshot_for(src)
-	var/list/ship_contacts = snapshot ? snapshot["ship_contacts"] : ship_echo_data()
-	var/list/kinetic_shots
-	var/list/impact_waves
-	if(include_weapon_effects)
-		kinetic_shots = snapshot ? snapshot["kinetic_shots"] : kinetic_echo_data()
-		impact_waves = snapshot ? snapshot["impact_waves"] : kinetic_impact_data()
-	var/list/drop_pods = snapshot ? snapshot["drop_pods"] : drop_pod_echo_data()
-	var/list/emissions = snapshot ? snapshot["emissions"] : radar_emission_data()
+	var/list/snapshot = console_chart_snapshot(include_navigation, include_weapon_effects)
 	return list(
 		"x" = pos_x, "y" = pos_y,
 		"vx" = velocity_x, "vy" = velocity_y, "trajectory" = include_navigation ? predict_trajectory() : list(),
@@ -138,16 +117,16 @@
 		"preparing" = preparing, "relocating" = relocating,
 		"routes" = include_navigation ? known_sites(helm = TRUE) : list(), "path" = include_navigation ? autopilot_path : null,
 		"zones" = include_navigation ? encounter_data() : list(), "terrain" = include_navigation ? terrain_data() : list(),
-		"ship_contacts" = ship_contacts,
-		"kinetic_shots" = kinetic_shots,
-		"drop_pods" = drop_pods,
-		"impact_waves" = impact_waves,
+		"ship_contacts" = snapshot["ship_contacts"],
+		"kinetic_shots" = include_weapon_effects ? snapshot["kinetic_shots"] : null,
+		"drop_pods" = include_navigation ? snapshot["drop_pods"] : null,
+		"impact_waves" = include_weapon_effects ? snapshot["impact_waves"] : null,
 		"shield_up" = vessel.combat_shield_active(),
 		"sensor_range" = radar_online() ? passive_radar_range() : 0,
 		"interference" = round(interference, 0.05),
 		"scan_age" = isnull(last_ping) ? null : (world.time - last_ping) / (1 SECONDS),
 		"radar" = radar_data(),
-		"emissions" = emissions,
+		"emissions" = include_navigation ? snapshot["emissions"] : null,
 		"target_lock" = radar_lock_data(),
 		"target_lost" = radar_target_lost,
 	)
@@ -182,15 +161,20 @@
 	var/datum/stationtrauma_ship_docking/boarding/capture = map.ship_docking
 	if(!istype(capture))
 		capture = null
+	var/datum/stationtrauma_overmap/space/jump_owner
+	if(map.jump_phase)
+		jump_owner = map
+		while(jump_owner && !jump_owner.jump_target)
+			jump_owner = jump_owner.carrier_host()
 	var/list/data = map.navigation_chart_data()
 	data["weapon_range"] = map.weapon_range_readout()
 	data["own_outline"] = vessel.radar_hull_outline()
 	data += list(
-		"status" = map.status,
+		"status" = jump_owner?.status || map.status,
 		"control_revision" = map.control_revision, "selected_biosignature" = map.selected_biosignature,
 		"rescue_bearing" = map.rescue_bearing_data(),
 		"can_approach_biosignature" = map.can_approach_biosignature(),
-		"jumping" = !!map.jump_target,
+		"jumping" = !!jump_owner, "can_cancel_jump" = !!map.jump_target,
 		"ordered_course" = map.ordered_course,
 		"speed" = map.speed, "throttle" = map.approach_started ? round(100 * map.commanded_thrust()) * vessel.engines_running : map.throttle, "speed_scale" = ST_SPACE_MAX_SPEED,
 		"maneuver_direction" = map.maneuver_direction,
@@ -284,8 +268,8 @@
 		var/list/facts = survey?.facts()
 		data["planet"] = length(facts) ? facts : null
 		data["planet_look"] = read_planet.orbit_look
-	data["jump_progress"] = map.jump_progress()
-	data["jump_eta"] = map.jump_timer ? max(0, timeleft(map.jump_timer)) / (1 SECONDS) : null
+	data["jump_progress"] = jump_owner?.jump_progress()
+	data["jump_eta"] = jump_owner?.jump_timer ? max(0, timeleft(jump_owner.jump_timer)) / (1 SECONDS) : null
 	return data
 
 /** Validate and dispatch a helm command. */
@@ -300,7 +284,7 @@
 		return map.toggle_active_radar()
 	if(map.relocating || map.approach_started)
 		return FALSE
-	if(map.jump_target && action != "stop")
+	if(map.jump_phase && !(map.jump_target && action == "stop"))
 		return FALSE
 	map.advance()
 	switch(action)

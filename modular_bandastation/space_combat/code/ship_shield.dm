@@ -21,10 +21,12 @@
 /obj/machinery/stationtrauma_ship_shield/connect_to_shuttle(mapload, obj/docking_port/mobile/port, obj/docking_port/stationary/dock)
 	. = ..()
 	var/obj/docking_port/mobile/stationtrauma_space/ship = vessel_ref?.resolve()
-	if(ship?.combat_shield_ref?.resolve() == src)
+	if(ship && ship.combat_shield_ref == weak_reference)
+		if(port == ship && ship.is_in_shuttle_bounds(src) && ship.shuttle_areas[get_area(src)])
+			return
 		ship.combat_shield_ref = null
-	vessel_ref = null
 	set_raised(FALSE)
+	vessel_ref = null
 	if(!istype(port, /obj/docking_port/mobile/stationtrauma_space))
 		return
 	ship = port

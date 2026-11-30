@@ -130,6 +130,8 @@
 	navigation.sites -= site.id
 	sector.sites[site.id] = site
 	TEST_ASSERT(sector.register(ship.shuttle_id, navigation), "The selected hull must start in the spawn sector.")
+	var/obj/machinery/computer/stationtrauma_space_navigation/helm = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	helm.connect_to_shuttle(FALSE, ship)
 	navigation.pos_x = 2400
 	navigation.pos_y = -1400
 	var/clear_range = navigation.sensor_range
@@ -141,12 +143,13 @@
 	TEST_ASSERT(worm && (worm in sector.space_worms), "Targeted spawning must place a worm in the selected ship's sector.")
 	var/separation = sqrt((worm.pos_x - navigation.pos_x) ** 2 + (worm.pos_y - navigation.pos_y) ** 2)
 	TEST_ASSERT(separation > navigation.radius + worm.radius && separation <= navigation.sensor_range, "The new animal must be clear of the hull and inside its current sonar range.")
-	TEST_ASSERT(navigation.scan_sector(), "The ship's active sonar must be ready to report the nearby spawn.")
+	TEST_ASSERT(!navigation.scan_sector(), "The nebula must still suppress active pulses after a targeted spawn.")
+	navigation.listen()
 	var/list/echoes = navigation.ship_echo_data()
 	TEST_ASSERT_EQUAL(length(echoes), 1, "The sonar should report the single spawned animal.")
 	var/list/echo = echoes[1]
 	var/list/fauna = echo["fauna"]
-	TEST_ASSERT(fauna?["kind"] == "worm" && echo["mode"] == "active" && echo["x"] == worm.pos_x && echo["y"] == worm.pos_y, "The sonar fix must identify the spawned worm at its actual coordinates.")
+	TEST_ASSERT(fauna?["kind"] == "worm" && echo["mode"] == "passive" && echo["x"] == worm.pos_x && echo["y"] == worm.pos_y, "A passive fix must identify the spawned worm at its actual coordinates.")
 
 	var/datum/stationtrauma_overmap_sector/space/other_sector = allocate(__IMPLIED_TYPE__)
 	TEST_ASSERT(sector.unregister(navigation) && other_sector.register(ship.shuttle_id, navigation), "Move the selected ship to another sector before using its stale selection.")

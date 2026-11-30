@@ -85,13 +85,9 @@
 /datum/stationtrauma_overmap/space/radar_visual_contact(distance_squared)
 	return distance_squared <= ST_SPACE_DOCK_RANGE ** 2
 
-/** A cold, unmoving hull in quiet running hides its own outline: an unknown object, not yet a ship. */
+/** A cold hull with the engines switched off loses its outline in quiet running. */
 /datum/stationtrauma_overmap/space/proc/radar_quiet_object()
-	if(quiet_phase != "quiet" || radar_thermal_return >= ST_RADAR_QUIET_OBJECT_HEAT)
-		return FALSE
-	if(vessel?.engines_running && commanded_thrust() > 0)
-		return FALSE
-	return TRUE
+	return quiet_phase == "quiet" && !vessel?.engines_running && radar_thermal_return < ST_RADAR_QUIET_OBJECT_HEAT
 
 #undef ST_RADAR_SMALL_HULL_RETURN
 #undef ST_RADAR_MEDIUM_HULL_RETURN

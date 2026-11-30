@@ -3,6 +3,8 @@
 /// Nominal draw per radar mode from a managed ship's Systems circuit.
 #define ST_RADAR_PASSIVE_POWER (1 KILO WATTS)
 #define ST_RADAR_ACTIVE_POWER (1 KILO WATTS)
+/// Energy of one active pulse; a managed transmitter charges it from Systems.
+#define ST_RADAR_PULSE_ENERGY (8 KILO JOULES)
 /// The transmitter needs at least half of its rated power to emit.
 #define ST_RADAR_MIN_ACTIVE_POWER 0.5
 /// Duration of a bluespace jump between sectors.

@@ -652,8 +652,10 @@ function Navigation({ data }: { data: NavigationData }) {
                   icon="pause"
                   aria-label="Торможение"
                   selected={!!data.braking}
-                  tooltip={data.jumping ? 'Отменить прыжок' : 'Торможение'}
-                  disabled={data.relocating}
+                  tooltip={
+                    data.can_cancel_jump ? 'Отменить прыжок' : 'Торможение'
+                  }
+                  disabled={helm.stopBlocked}
                   onClick={() => act('stop')}
                 >
                   <span className="SpaceNavigation__key-label">ТОРМОЗ</span>

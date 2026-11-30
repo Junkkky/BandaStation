@@ -14,6 +14,11 @@ function helmBlocked(state: NavigationData) {
   );
 }
 
+/** Only the helm that owns a pending jump may cancel it. */
+function stopBlocked(state: NavigationData) {
+  return !!(state.relocating || (state.jumping && !state.can_cancel_jump));
+}
+
 /** Lateral thrust is also refused while docked, on autopilot or braking. */
 function lateralBlocked(state: NavigationData) {
   return (
@@ -90,7 +95,7 @@ export function useHelm(data: NavigationData) {
         return;
       event.preventDefault();
       if (event.key === ' ') {
-        if (!event.repeat) {
+        if (!event.repeat && !stopBlocked(current.current)) {
           release();
           throttleOrder.current = { value: 0, at: Date.now() };
           act('stop');
@@ -136,6 +141,7 @@ export function useHelm(data: NavigationData) {
   return {
     blocked,
     lateralBlocked: lateral,
+    stopBlocked: stopBlocked(data),
     changeThrottle,
     setThrottle,
     hold: (side: string) => {
