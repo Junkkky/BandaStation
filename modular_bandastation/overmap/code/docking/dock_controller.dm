@@ -137,6 +137,8 @@
 	var/site_id
 	/// Number of tiles along the dock from its first row to the controller.
 	var/row_offset = 0
+	/// Extra tiles between the controller and the wall or hangar edge.
+	var/depth_offset = 0
 	/// Distinguishes a changed or republished layout even when its geometry returns to the same values.
 	var/layout_revision = 0
 	/// Position of a stationary dock on the sector chart.
@@ -254,6 +256,8 @@
 		"height" = slot?.height || slot_height,
 		"hangar" = !!hangar,
 		"offset" = row_offset,
+		"depth_offset" = depth_offset,
+		"max_depth_offset" = max_depth_offset(),
 	)
 
 /obj/machinery/computer/overmap_dock_controller/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
@@ -270,6 +274,8 @@
 	switch(action)
 		if("set_offset")
 			return configure_offset(params["value"])
+		if("set_depth_offset")
+			return configure_offset(params["value"], by_depth = TRUE)
 		if("rotate")
 			if(!can_configure_layout())
 				return FALSE
@@ -302,19 +308,26 @@
 /// Identify the layout the operator saw so an older window cannot change another layout or slot.
 /obj/machinery/computer/overmap_dock_controller/proc/layout_key()
 	var/slot_ref = owned_slot ? REF(owned_slot) : ""
-	return "[layout_revision]:[REF(get_turf(src))]:[dir]:[row_offset]:[site_id]:[slot_ref]:[!!owned_slot?.retiring]"
+	return "[layout_revision]:[REF(get_turf(src))]:[dir]:[row_offset]:[depth_offset]:[site_id]:[slot_ref]:[!!owned_slot?.retiring]"
 
 /obj/machinery/computer/overmap_dock_controller/proc/can_configure_layout()
 	return !site_id && QDELETED(owned_slot) && anchored && is_operational && !panel_open
 
-/// A draft may shift along its edge by whole tiles. Published and mapped layouts keep their anchor.
-/obj/machinery/computer/overmap_dock_controller/proc/configure_offset(value)
-	if(!can_configure_layout() || !IS_FINITE(value) || value != round(value) || value < 0 || value >= slot_height)
+/// Move a draft by whole tiles along the edge or across its depth.
+/obj/machinery/computer/overmap_dock_controller/proc/configure_offset(value, by_depth = FALSE)
+	if(!can_configure_layout() || !IS_FINITE(value) || value != round(value) || value < 0)
 		return FALSE
-	if(row_offset != value)
+	var/limit = by_depth ? max_depth_offset() : slot_height - 1
+	if(value > limit)
+		return FALSE
+	if(value == (by_depth ? depth_offset : row_offset))
+		return TRUE
+	if(by_depth)
+		depth_offset = value
+	else
 		row_offset = value
-		layout_revision++
-		clear_layout_previews()
+	layout_revision++
+	clear_layout_previews()
 	return TRUE
 
 /// Report to the operator who asked for a check, tied to the layout that was inspected.
@@ -386,9 +399,19 @@
 /obj/machinery/computer/overmap_dock_controller/proc/anchor_distance()
 	return slot_width + (hangar ? 0 : 3)
 
-/obj/machinery/computer/overmap_dock_controller/proc/proposed_anchor()
+/// Limit the setback to a distance for which the anchor can still be on the map.
+/obj/machinery/computer/overmap_dock_controller/proc/max_depth_offset()
 	var/list/rotation = overmap_port_rotation(dir)
-	var/distance = anchor_distance()
+	var/axis_coordinate = rotation[1] ? x : y
+	var/axis_size = rotation[1] ? world.maxx : world.maxy
+	var/distance_to_edge = rotation[1] + rotation[2] > 0 ? axis_coordinate - 1 : axis_size - axis_coordinate
+	return max(0, distance_to_edge - anchor_distance())
+
+/obj/machinery/computer/overmap_dock_controller/proc/proposed_anchor()
+	if(!IS_FINITE(depth_offset) || depth_offset != round(depth_offset) || depth_offset < 0 || depth_offset > max_depth_offset())
+		return null
+	var/list/rotation = overmap_port_rotation(dir)
+	var/distance = anchor_distance() + depth_offset
 	return locate(x - distance * rotation[1] + row_offset * rotation[2], y - distance * rotation[2] - row_offset * rotation[1], z)
 
 /** Validate and publish a new physical destination. Returns a visible reason on failure. */

@@ -1091,10 +1091,10 @@
 	var/level = bay.z
 	var/anchor_x = max(bay.x + 12, TRANSITIONEDGE + 1)
 	var/anchor_y = TRANSITIONEDGE + 1
-	TEST_ASSERT(anchor_x + 9 < world.maxx - TRANSITIONEDGE && anchor_y + 15 < world.maxy - TRANSITIONEDGE, "The test map must fit both runtime envelopes inside its transition border")
+	TEST_ASSERT(anchor_x + 12 < world.maxx - TRANSITIONEDGE && anchor_y + 15 < world.maxy - TRANSITIONEDGE, "The test map must fit both runtime envelopes and controllers inside its transition border")
 	var/turf/first_anchor = locate(anchor_x, anchor_y, level)
 	var/area/station_area = get_area(locate(bay.x + 9, bay.y, level))
-	prepare_vacuum(first_anchor, locate(anchor_x + 10, anchor_y + 15, level), get_area(bay))
+	prepare_vacuum(first_anchor, locate(anchor_x + 12, anchor_y + 15, level), get_area(bay))
 	var/datum/overmap/sector/space/home/home_sector = prepare_controller_sector(level)
 	// Sixteen rows cover the fifteen-row envelopes at both offsets.
 	for(var/row in anchor_y to anchor_y + 15)
@@ -1104,7 +1104,7 @@
 		station_objects += segment
 		lay_controller_floor(locate(anchor_x + 9, row, level), station_area)
 	var/turf/first_floor = lay_controller_floor(locate(anchor_x + 10, anchor_y, level), station_area)
-	var/turf/second_floor = lay_controller_floor(get_step(first_floor, NORTH), station_area)
+	var/turf/second_floor = lay_controller_floor(locate(anchor_x + 12, anchor_y + 1, level), station_area)
 	first_controller = allocate(/obj/machinery/computer/overmap_dock_controller, first_floor)
 	first_controller.setDir(NORTH)
 	second_controller = allocate(/obj/machinery/computer/overmap_dock_controller, second_floor)
@@ -1119,7 +1119,11 @@
 	second_controller.site_id = null
 	TEST_ASSERT(second_controller.configure_offset(1), "A built controller must support shifting along the wall")
 	TEST_ASSERT(second_controller.layout_key() != initial_layout, "The previous layout key must stop accepting UI actions after the offset changes")
-	TEST_ASSERT_EQUAL(second_controller.proposed_anchor(), first_anchor, "The same angle and a one-tile offset must preserve the footprint")
+	var/layout_before_depth = second_controller.layout_key()
+	TEST_ASSERT(!second_controller.configure_offset(world.maxx, TRUE), "A depth offset cannot move the anchor off the map")
+	TEST_ASSERT(second_controller.configure_offset(2, TRUE), "A built controller must support shifting away from the wall")
+	TEST_ASSERT_EQUAL(second_controller.proposed_anchor(), first_anchor, "The controller placed two tiles farther from the wall must preserve the footprint")
+	TEST_ASSERT(second_controller.layout_key() != layout_before_depth, "A depth change must invalidate the previous layout key")
 	var/turf/corridor_tile = locate(anchor_x + 9, anchor_y + 1, level)
 	var/obj/item/crowbar/loose_item = allocate(/obj/item/crowbar, first_anchor)
 	var/obj/structure/girder/corridor_blocker = allocate(/obj/structure/girder, corridor_tile)
@@ -1156,6 +1160,7 @@
 	TEST_ASSERT_NULL(activation_error, "The previously overlapping controller must succeed after the first is removed")
 	TEST_ASSERT_EQUAL(get_turf(second_controller.owned_slot), first_anchor, "Publication must use the player's offset")
 	TEST_ASSERT(!second_controller.configure_offset(0), "A registered controller must keep its offset until it retires")
+	TEST_ASSERT(!second_controller.configure_offset(0, TRUE), "A registered controller must keep its depth until it retires")
 	var/datum/overmap/site/space/second_site = second_controller.owned_slot?.published_site
 	TEST_ASSERT_NOTNULL(second_site, "The newly freed envelope must publish an actual destination")
 	var/second_id = second_site.id

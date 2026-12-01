@@ -1401,7 +1401,7 @@
 			"changes": "Original standalone trade-hub test hall layout using existing repository assets."
 		},
 		{
-			"path": "modular_bandastation/overmap/maps/trade_outpost_industrial.dmm",
+			"path": "modular_bandastation/overmap/maps/trade_outpost_sable.dmm",
 			"sha256": "e5346ff6a6a4dbd6c855f8d74df5154bb2d8b2a43bfa3d7f22c16603f17a705f",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["BandaStation contributors; existing TG and BandaStation assets"],
@@ -1409,7 +1409,7 @@
 			"changes": "Original trade outpost layout using existing repository assets."
 		},
 		{
-			"path": "modular_bandastation/overmap/maps/trade_outpost_medical.dmm",
+			"path": "modular_bandastation/overmap/maps/trade_outpost_green_expansion.dmm",
 			"sha256": "0cd3557c25f2dbe92b51381ca7ded9febf7ddb91c051b7479c70555b36699bcc",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["BandaStation contributors; existing TG and BandaStation assets"],
@@ -1417,7 +1417,7 @@
 			"changes": "Original trade outpost layout using existing repository assets."
 		},
 		{
-			"path": "modular_bandastation/overmap/maps/trade_outpost_agricultural.dmm",
+			"path": "modular_bandastation/overmap/maps/trade_outpost_ol_corp.dmm",
 			"sha256": "5838593145703c74a960b716da45b1936d1381657787652ac59c9b63e691d4e1",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["BandaStation contributors; existing TG and BandaStation assets"],
@@ -1425,7 +1425,7 @@
 			"changes": "Original trade outpost layout using existing repository assets."
 		},
 		{
-			"path": "modular_bandastation/overmap/maps/trade_outpost_research.dmm",
+			"path": "modular_bandastation/overmap/maps/trade_outpost_zuviyen_shipyards.dmm",
 			"sha256": "aef948154f7adb42e07cb9501c945b8cabc5a6a37590ee80134e4509d7ff266e",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["BandaStation contributors; existing TG and BandaStation assets"],
@@ -1433,7 +1433,7 @@
 			"changes": "Original trade outpost layout using existing repository assets."
 		},
 		{
-			"path": "modular_bandastation/overmap/maps/trade_outpost_security.dmm",
+			"path": "modular_bandastation/overmap/maps/trade_outpost_withervit.dmm",
 			"sha256": "a37be3866b9bd330a4f007544285304e90e95375dddfc80312e01fee7c3710d0",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["BandaStation contributors; existing TG and BandaStation assets"],
@@ -1441,7 +1441,7 @@
 			"changes": "Original trade outpost layout using existing repository assets."
 		},
 		{
-			"path": "modular_bandastation/overmap/maps/trade_outpost_service.dmm",
+			"path": "modular_bandastation/overmap/maps/trade_outpost_donk_co.dmm",
 			"sha256": "ff4e818a0735783d536ba1062c9fcff5ab0cda9211a5507208b9445407de539c",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["BandaStation contributors; existing TG and BandaStation assets"],
@@ -1449,7 +1449,7 @@
 			"changes": "Original trade outpost layout using existing repository assets."
 		},
 		{
-			"path": "modular_bandastation/overmap/maps/trade_outpost_corporate.dmm",
+			"path": "modular_bandastation/overmap/maps/trade_outpost_nanotrasen.dmm",
 			"sha256": "cd9ad463f5d361c581c66cdcbfeeca5915a687cac09ad05c2325a21e5ec6768f",
 			"license": "CC-BY-SA-3.0",
 			"authors": ["BandaStation contributors; existing TG and BandaStation assets"],
