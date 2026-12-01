@@ -1,4 +1,30 @@
 //MAP CONVERTED BY dmm2tgm.py THIS HEADER COMMENT PREVENTS RECONVERSION, DO NOT REMOVE
+"aab" = (
+/obj/machinery/computer/overmap_dock_controller/medium{
+	dock_name = "Кибериада прибытие М 2";
+	site_id = "cyberiadm2";
+	dir = 1;
+	row_offset = 24;
+	name = "контроллер причала M 2"
+	},
+/turf/open/floor/iron,
+/area/station/hallway/secondary/entry)
+"aac" = (
+/obj/machinery/light/floor,
+/obj/machinery/computer/overmap_dock_controller/medium{
+	dock_name = "Кибериада прибытие М 1";
+	site_id = "cyberiad";
+	row_offset = 24;
+	name = "контроллер причала M 1"
+	},
+/turf/open/floor/iron,
+/area/station/hallway/secondary/entry)
+"aad" = (
+/obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
+	dir = 8
+	},
+/turf/open/floor/iron,
+/area/station/hallway/secondary/entry)
 "aaa" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/scrubbers/hidden/layer2,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
@@ -176707,32 +176733,32 @@ ljZ
 otq
 pop
 pop
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
-oIu
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
+tYD
 pop
 wHB
 tYD
@@ -176964,32 +176990,32 @@ ciU
 otq
 xmL
 xmL
-xmL
-nKr
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-nKr
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-nKr
-xmL
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
+oIu
 pop
 wHB
 tYD
@@ -177222,18 +177248,11 @@ otq
 otq
 otq
 otq
-qgZ
-urx
-otq
 otq
 urx
 otq
 otq
-otq
-otq
-otq
 urx
-otq
 otq
 otq
 otq
@@ -177244,9 +177263,16 @@ otq
 otq
 otq
 otq
+otq
+otq
 urx
-kKr
-qxZ
+otq
+otq
+otq
+otq
+urx
+otq
+aac
 pop
 wHB
 tYD
@@ -177478,6 +177504,17 @@ xyJ
 qkc
 xmL
 xmL
+aab
+xmL
+aad
+xGO
+xmL
+xmL
+xmL
+xmL
+xmL
+xmL
+aad
 xGO
 xmL
 xmL
@@ -177489,19 +177526,8 @@ xmL
 xmL
 xmL
 xmL
-xGO
 xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
-xmL
+aad
 xGO
 xmL
 pop
