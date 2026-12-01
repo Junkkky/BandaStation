@@ -203,14 +203,14 @@
 		return ready
 	if(istype(src, /datum/overmap/sector/space/home))
 		var/list/outpost_maps = list(
-			"Концерн Sable" = 'modular_bandastation/overmap/maps/trade_outpost_industrial.dmm',
-			"Зелёная Экспансия" = 'modular_bandastation/overmap/maps/trade_outpost_medical.dmm',
-			"Ol Corp" = 'modular_bandastation/overmap/maps/trade_outpost_agricultural.dmm',
-			"Верфи Зувийена" = 'modular_bandastation/overmap/maps/trade_outpost_research.dmm',
-			"WitherVit" = 'modular_bandastation/overmap/maps/trade_outpost_security.dmm',
-			"Donk Co." = 'modular_bandastation/overmap/maps/trade_outpost_service.dmm',
+			"Концерн Sable" = 'modular_bandastation/overmap/maps/trade_outpost_sable.dmm',
+			"Зелёная Экспансия" = 'modular_bandastation/overmap/maps/trade_outpost_green_expansion.dmm',
+			"Ol Corp" = 'modular_bandastation/overmap/maps/trade_outpost_ol_corp.dmm',
+			"Верфи Зувийена" = 'modular_bandastation/overmap/maps/trade_outpost_zuviyen_shipyards.dmm',
+			"WitherVit" = 'modular_bandastation/overmap/maps/trade_outpost_withervit.dmm',
+			"Donk Co." = 'modular_bandastation/overmap/maps/trade_outpost_donk_co.dmm',
 			"Interdyne Pharmaceutics" = 'modular_bandastation/overmap/maps/trade_outpost_interdyne.dmm',
-			"NanoTrasen" = 'modular_bandastation/overmap/maps/trade_outpost_corporate.dmm',
+			"NanoTrasen" = 'modular_bandastation/overmap/maps/trade_outpost_nanotrasen.dmm',
 		)
 		if(SSmapping.current_map?.overmap)
 			outpost_maps[/datum/roundstart_away_mission/diner::name] = 'modular_bandastation/overmap/maps/all_american_diner.dmm'
