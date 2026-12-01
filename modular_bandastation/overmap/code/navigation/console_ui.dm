@@ -59,21 +59,25 @@
 			return null
 	return ui
 
-/// Interval of the slow refresh that keeps an idle console's clock values alive.
-#define OVERMAP_IDLE_REFRESH (2 SECONDS)
+/// Interval between updates of an idle console.
+#define OVERMAP_IDLE_REFRESH (1.5 SECONDS)
 
-/// A moving scene refreshes on the normal TGUI cycle; a parked one only needs a slow heartbeat.
-/obj/machinery/proc/apply_overmap_console_refresh(datum/tgui/ui)
-	var/refreshing = overmap_console_refreshing()
+/// Use the normal TGUI cycle for active consoles and a timer for idle or fast updates.
+/obj/machinery/proc/apply_overmap_console_refresh(datum/tgui/ui, fast_refresh = 0)
+	var/refreshing = !fast_refresh && overmap_console_refreshing()
 	ui.set_autoupdate(refreshing)
 	if(!refreshing)
-		addtimer(CALLBACK(src, PROC_REF(overmap_console_wake)), OVERMAP_IDLE_REFRESH, TIMER_UNIQUE)
+		addtimer(CALLBACK(src, PROC_REF(overmap_console_wake)), fast_refresh || OVERMAP_IDLE_REFRESH, TIMER_UNIQUE)
 
-/** Re-evaluate an idle console after its heartbeat delay. */
+/** Refresh all viewers immediately when the console's update timer fires. */
 /obj/machinery/proc/overmap_console_wake()
-	// Disabled windows only process status. Let the normal TGUI cycle resume them when access returns.
-	for(var/datum/tgui/ui as anything in open_uis)
+	// Processing can close a window and remove it from open_uis.
+	for(var/datum/tgui/ui as anything in open_uis?.Copy())
+		if(QDELETED(ui))
+			continue
+		// If a disabled window skips ui_interact, the normal cycle will resume it when access returns.
 		ui.set_autoupdate(TRUE)
+		INVOKE_ASYNC(ui, TYPE_PROC_REF(/datum/tgui, process), SStgui.wait * 0.1, TRUE)
 
 /// Overridden by consoles whose values only change when something happens.
 /obj/machinery/proc/overmap_console_refreshing()

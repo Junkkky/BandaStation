@@ -27,8 +27,8 @@
 		throw failure
 	discard_test_ship()
 
-/** Exercise the map while retaining its exact loaded footprint for teardown after a failed check. */
-/datum/unit_test/overmap_argos/proc/exercise_argos()
+/// Prepare the actual mapped hull and grid for a test scenario.
+/datum/unit_test/overmap_argos/proc/load_argos_fixture()
 	mobile_ids = SSshuttle.assoc_mobile.Copy()
 	stationary_ids = SSshuttle.assoc_stationary.Copy()
 	template = allocate(/datum/map_template/overmap/ship, "_maps/map_files/overmap_ships/argos.dmm", "Argos integration test")
@@ -53,6 +53,11 @@
 	var/datum/overmap/navigation/space/navigation = ship.get_navigation()
 	exterior = navigation.exterior
 	STOP_PROCESSING(SSfastprocess, sector)
+
+/** Exercise the real map and release its exact footprint after a failed check. */
+/datum/unit_test/overmap_argos/proc/exercise_argos()
+	load_argos_fixture()
+	var/datum/overmap/navigation/space/navigation = ship.get_navigation()
 	bay = allocate(/obj/docking_port/stationary/overmap_berth/standard_m)
 	TEST_ASSERT(bay.accepts(ship), "Native measured Argos bounds and class must fit a standard M berth")
 	ship.initialize_docking_layers()
@@ -268,6 +273,39 @@
 /datum/unit_test/overmap_argos/proc/stop_during_wall_closure()
 	SIGNAL_HANDLER
 	ship.get_navigation().stop()
+
+/// Exercise paid telemetry and the recovery of the actual mapped tactical bus.
+/datum/unit_test/overmap_argos/power_recovery/exercise_argos()
+	load_argos_fixture()
+	var/obj/machinery/power/smes/storage
+	for(var/turf/tile as anything in ship.return_turfs())
+		storage = locate(/obj/machinery/power/smes) in tile
+		if(storage)
+			break
+	TEST_ASSERT(storage?.powernet && storage.terminal?.powernet, "Argos must have a connected native SMES")
+	storage.input_attempt = FALSE
+	var/previous_supply = storage.powernet.newavail
+	storage.process(SSmachines.wait / (1 SECONDS))
+	var/supplied_energy = storage.powernet.newavail - previous_supply
+	TEST_ASSERT(supplied_energy > 0, "The mapped SMES must supply on-board power")
+	TEST_ASSERT_EQUAL(storage.output_used, supplied_energy, "The SMES must meter actual output")
+	var/surplus = supplied_energy / 2
+	storage.powernet.netexcess = surplus
+	storage.restore()
+	TEST_ASSERT_EQUAL(storage.output_used, supplied_energy - surplus, "Returned surplus must be subtracted from delivered output")
+	storage.powernet.reset()
+
+	var/obj/machinery/overmap_combat_power/bus = ship.combat_power_ref?.resolve()
+	TEST_ASSERT(bus?.can_route(ship), "The real output grid must power the mapped tactical bus")
+	bus.process_late(SSmachines.wait / (1 SECONDS))
+	var/list/readouts = ship.get_navigation().engineering_system_data()
+	TEST_ASSERT_EQUAL(readouts["available"], bus.available_watts, "Engineering must read the paid interval on the actual hull")
+	var/turf/install_tile = get_turf(bus)
+	bus.take_damage(bus.max_integrity * 0.6, sound_effect = FALSE)
+	TEST_ASSERT(!bus.can_route(ship) && !bus.available_watts, "The damaged bus must revoke its grants")
+	qdel(bus)
+	var/obj/machinery/overmap_combat_power/replacement = allocate(/obj/machinery/overmap_combat_power, install_tile)
+	TEST_ASSERT(replacement.can_route(ship) && ship.combat_power_ref?.resolve() == replacement, "A replacement must route on the mapped output grid")
 
 /** The native loader sheds work across ticks, so clear its footprint before Destroy. */
 /datum/unit_test/overmap_argos/proc/discard_test_ship()

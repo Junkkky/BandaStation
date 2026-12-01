@@ -17,7 +17,9 @@ import {
   distanceLabel,
   type NavigationData,
   radarStatusLabel,
+  speedInLightSpeed,
   speedLabel,
+  stealthStatusLabel,
 } from './types';
 import { useHelm } from './useHelm';
 
@@ -142,6 +144,8 @@ function Navigation({ data }: { data: NavigationData }) {
     clearanceStatus += ` (${Math.ceil(stationDocking.expiresIn)} с)`;
   }
   const distance = (value: number) => distanceLabel(value, data.au_scale);
+  const speed = speedInLightSpeed(data.speed, data.au_scale);
+  const speedScale = Math.max(10, Math.ceil(speed / 5) * 5);
   const reverse =
     data.vx * Math.sin((data.course * Math.PI) / 180) +
       data.vy * Math.cos((data.course * Math.PI) / 180) <
@@ -460,9 +464,11 @@ function Navigation({ data }: { data: NavigationData }) {
           )}
           <div className="SpaceNavigation__gauges">
             <AnalogDial
-              label="СКОРОСТЬ"
-              share={data.speed / data.speed_scale}
-              scaleMax={data.speed_scale}
+              label="СКОРОСТЬ (c)"
+              share={speed / speedScale}
+              scaleMax={speedScale}
+              majorDivisions={5}
+              ticksPerDivision={8}
               readout={`${reverse ? '−' : ''}${speedLabel(data.speed, data.au_scale)}`}
             />
             {!!data.fuel && <FuelGauges gauges={data.fuel} />}
@@ -822,6 +828,31 @@ function Navigation({ data }: { data: NavigationData }) {
           {boarding?.incoming && (
             <span className="SpaceNavigation__boarding-warning">
               Разгон выше 1 км/с сорвёт захват
+            </span>
+          )}
+          {data.quiet_phase && (
+            <span title="Тихий режим" aria-label="Тихий режим">
+              <Icon name="volume-mute" />{' '}
+              {data.quiet_phase === 'entering'
+                ? 'Переход'
+                : data.quiet_phase === 'recovering'
+                  ? 'Восстановление'
+                  : 'Тихий ход'}
+            </span>
+          )}
+          {data.own_stealth && (
+            <span title={stealthStatusLabel(data.own_stealth)}>
+              <Icon
+                name={data.own_stealth.status === 'masked' ? 'eye-slash' : 'eye'}
+              />{' '}
+              <span aria-label={stealthStatusLabel(data.own_stealth)}>Стелс</span>
+            </span>
+          )}
+          {data.own_signature && (
+            <span
+              title={`Корпус ${data.own_signature.hull} · тепло ${data.own_signature.thermal} · излучение ${data.own_signature.electromagnetic}`}
+            >
+              СИГ {data.own_signature.total}
             </span>
           )}
         </footer>

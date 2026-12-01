@@ -1,5 +1,5 @@
 /datum/overmap/navigation/space
-	/// Sensor and effect lists shared by consoles reading this hull during one TGUI cycle.
+	/// Recent sensor and effect lists shared by consoles reading this hull.
 	var/list/console_snapshot
 	/// Earliest time the next reader must refresh moving contacts and effects.
 	var/console_snapshot_expires = 0
@@ -8,7 +8,7 @@
 /datum/overmap/navigation/space/proc/console_chart_snapshot(include_navigation, include_weapon_effects)
 	if(!console_snapshot || world.time >= console_snapshot_expires)
 		console_snapshot = list("ship_contacts" = observer.ship_echo_data())
-		console_snapshot_expires = world.time + SStgui.wait
+		console_snapshot_expires = world.time + OVERMAP_GUNNERY_REFRESH
 	if(include_navigation)
 		console_snapshot["drop_pods"] ||= drop_pod_echo_data()
 		console_snapshot["emissions"] ||= observer.radar_emission_data()

@@ -68,7 +68,6 @@
     "course": 37,
     "ordered_course": 37,
     "speed": 2.5,
-    "speed_scale": 8,
     "throttle": 35,
     "maneuver_direction": 0,
     "braking": false,

@@ -235,8 +235,6 @@
 
 /** Chart fixed contacts only; moving carrier positions come from the observer's ship samples. */
 /datum/overmap/observer/proc/observe_radar_sites(reach)
-	var/datum/overmap/navigation/space/ship = navigation
-	var/announce = istype(ship) && !ship.docked && !ship.ship_docking && !ship.relocating && !ship.preparing
 	var/found = 0
 	var/reach_squared = reach ** 2
 	var/list/sites = get_sector()?.sites
@@ -247,8 +245,6 @@
 		if((site.sector_x - position_x()) ** 2 + (site.sector_y - position_y()) ** 2 > reach_squared)
 			continue
 		discover_site(site)
-		if(announce && (!site.needs_scan || length(site.distress_callsigns())))
-			ship.navigation_notice("Обнаружен контакт — [ship.site_label(site)].")
 		found++
 	return found
 
@@ -259,7 +255,7 @@
 	navigation.discover_site(site)
 
 /** A bounded metadata pulse, independent of loading and never exposing contacts outside detection range. */
-/datum/overmap/navigation/space/proc/scan_sector(automatic = FALSE)
+/datum/overmap/navigation/space/proc/scan_sector()
 	if(!observer.begin_radar_pulse())
 		return FALSE
 	var/found = 0
@@ -272,14 +268,10 @@
 		if(!charted_zones[zone] && (motion.sector_x - zone.sector_x) ** 2 + (motion.sector_y - zone.sector_y) ** 2 <= (reach + zone.radius) ** 2)
 			charted_zones[zone] = TRUE
 			found++
-	if(!automatic || found)
-		navigation_notice("Сканирование завершено: новых точек [found]. Дальность [reach * OVERMAP_SPACE_AU_SCALE] а.е.")
-	var/obj/machinery/device = radar_power_source()
-	if(device)
-		playsound(device, 'sound/machines/radar-ping.ogg', 50, FALSE)
+	observer.announce_new_radar_contacts(found)
 	var/datum/overmap/site/space/distress/casualty/rescue = local_rescue_site()
 	if(rescue)
-		report_rescue_bearing(rescue, announce = !automatic || found > 0)
+		report_rescue_bearing(rescue, announce = FALSE)
 	return TRUE
 
 /**

@@ -5,6 +5,8 @@
 	icon = 'modular_bandastation/space_combat/icons/patrol_machines.dmi'
 	icon_state = "shield"
 	anchored = TRUE
+	integrity_failure = 0.5
+	circuit = /obj/item/circuitboard/machine/overmap_ship_shield
 	use_power = IDLE_POWER_USE
 	idle_power_usage = BASE_MACHINE_IDLE_CONSUMPTION
 	processing_flags = NONE
@@ -34,9 +36,41 @@
 		ship.combat_shield_ref = WEAKREF(src)
 		vessel_ref = WEAKREF(ship)
 
+/obj/machinery/overmap_ship_shield/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
+	. = ..()
+	// Shuttle relocation updates the hull and its contents separately.
+	if(momentum_change && old_loc != loc && !QDELETED(src))
+		connect_to_shuttle(FALSE, isturf(loc) ? SSshuttle.get_containing_shuttle(src) : null)
+
+/obj/machinery/overmap_ship_shield/screwdriver_act(mob/living/user, obj/item/tool)
+	return default_deconstruction_screwdriver(user, tool)
+
+/obj/machinery/overmap_ship_shield/crowbar_act(mob/living/user, obj/item/tool)
+	return default_deconstruction_crowbar(user, tool)
+
+/obj/item/circuitboard/machine/overmap_ship_shield
+	name = /obj/machinery/overmap_ship_shield::name
+	greyscale_colors = CIRCUIT_COLOR_ENGINEERING
+	build_path = /obj/machinery/overmap_ship_shield
+	req_components = list(
+		/datum/stock_part/capacitor = 2,
+		/datum/stock_part/micro_laser = 2,
+	)
+
+/datum/design/board/overmap_ship_shield
+	parent_type = /datum/design/board/stationtrauma_engine
+	name = /obj/machinery/overmap_ship_shield::name
+	desc = /obj/machinery/overmap_ship_shield::desc
+	build_path = /obj/item/circuitboard/machine/overmap_ship_shield
+
 /obj/machinery/overmap_ship_shield/Destroy()
 	connect_to_shuttle(FALSE, null)
 	return ..()
+
+/obj/machinery/overmap_ship_shield/on_set_machine_stat(old_value)
+	. = ..()
+	if(!is_operational)
+		set_raised(FALSE)
 
 /obj/machinery/overmap_ship_shield/proc/hardware_ready(obj/docking_port/mobile/overmap_ship/ship)
 	return !QDELETED(ship) && anchored && !panel_open && is_operational && vessel_ref?.resolve() == ship && ship.is_in_shuttle_bounds(src) && ship.shuttle_areas[get_area(src)]

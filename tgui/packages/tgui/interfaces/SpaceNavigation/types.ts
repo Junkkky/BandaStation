@@ -1,5 +1,55 @@
 import type { BooleanLike } from 'tgui-core/react';
 
+export type StealthTelemetry = {
+  status:
+    | 'ready'
+    | 'starting'
+    | 'masked'
+    | 'thrust'
+    | 'overdrive'
+    | 'shields'
+    | 'recovering'
+    | 'cooldown'
+    | 'core'
+    | 'unpowered'
+    | 'broken';
+  requested: BooleanLike;
+  seconds: number;
+  watts: number;
+  rated_watts: number;
+} | null;
+
+export function stealthStatusLabel(stealth: StealthTelemetry | undefined) {
+  const seconds = Math.ceil(stealth?.seconds ?? 0);
+  return stealth
+    ? {
+        ready: 'Готова',
+        starting: `Активация · ${seconds} с`,
+        masked: 'Поле эффективно',
+        thrust: 'Поле нарушено · тяга',
+        overdrive: 'Поле нарушено · форсаж',
+        shields: 'Поле нарушено · щиты',
+        recovering: `Восстановление поля · ${seconds} с`,
+        cooldown: `Перезарядка · ${seconds} с`,
+        core: 'Ядро не готово',
+        unpowered: 'Нет питания',
+        broken: 'Неисправна',
+      }[stealth.status]
+    : 'Модуль отсутствует';
+}
+
+export const weaponStatusLabels = {
+  ready: 'Готово',
+  firing: 'Ведёт огонь',
+  charging: 'Накопитель заряжается',
+  reload: 'Перезарядка',
+  empty: 'Нет боеприпасов',
+  low_power: 'Не хватает питания на выстрел',
+  fault: 'Неисправно',
+  moored: 'Вне свободного полёта',
+  obstructed: 'Дуло перекрыто',
+};
+
 export type Position = { x: number; y: number };
 export type HullOutline = ([number, number] | null)[];
 export type Site = Position & {
@@ -145,7 +195,6 @@ export type NavigationData = Position & {
   ordered_course: number;
   speed: number;
   /** Full scale of the speedometer, shared by every hull. */
-  speed_scale: number;
   throttle: number;
   throttle_limit?: number;
   maneuver_direction: number;
@@ -207,9 +256,18 @@ export type NavigationData = Position & {
   interference: number;
   sensor_range: number;
   radar?: RadarStatus;
+  quiet_phase?: 'entering' | 'quiet' | 'recovering';
+  own_stealth?: StealthTelemetry;
+  own_signature?: {
+    total: number;
+    hull: number;
+    thermal: number;
+    electromagnetic: number;
+  };
   emissions?: RadarEmission[];
   target_lock?: Contact | null;
   target_lost?: BooleanLike;
+  target_last_known?: Contact | null;
   dock_range: number;
   can_dock: BooleanLike;
   routes: Site[];
@@ -316,6 +374,7 @@ export type ChartData = Pick<
   | 'emissions'
   | 'target_lock'
   | 'target_lost'
+  | 'target_last_known'
   | 'dock_range'
   | 'jump_point_range'
   | 'survey'
@@ -357,10 +416,15 @@ export function distanceLabel(value: number, scale: number) {
   return `${(value * scale).toFixed(Math.abs(value) >= 10 ? 3 : 5)} а.е.`;
 }
 
+const lightSpeedKmPerSecond = 299792.458;
+
+export function speedInLightSpeed(value: number, scale: number) {
+  return (Math.abs(value) * scale * 149597870.7) / lightSpeedKmPerSecond;
+}
+
 export function speedLabel(value: number, scale: number) {
-  const kilometres = Math.abs(value) * scale * 149597870.7;
-  const lightSpeed = kilometres / 299792.458;
+  const lightSpeed = speedInLightSpeed(value, scale);
   return lightSpeed >= 0.01
     ? `${lightSpeed.toFixed(2)} c`
-    : `${Math.round(kilometres)} км/с`;
+    : `${Math.round(lightSpeed * lightSpeedKmPerSecond)} км/с`;
 }

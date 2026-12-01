@@ -67,6 +67,7 @@
 	requires_combustion = TRUE
 	circuit = /obj/item/circuitboard/machine/engine/propulsion/standard
 	engine_power = 2
+	integrity_failure = 0.5
 
 /** Standard small nozzle retaining the native left appearance. */
 /obj/machinery/power/shuttle_engine/propulsion/standard/left
@@ -101,9 +102,10 @@
 /** Standard heavy nozzle retaining the native two-by-two footprint. */
 /obj/machinery/power/shuttle_engine/large/standard
 	name = "большое корабельное сопло"
-	desc = "Тяжёлое стандартное сопло. Доступная тяга ограничена мощностью подключённого преобразователя."
+	desc = "Тяжёлое стандартное сопло. При полной тяге требует вчетверо больше рабочего тела, чем малое."
 	requires_combustion = TRUE
 	circuit = /obj/item/circuitboard/machine/engine/propulsion/standard/large
+	integrity_failure = 0.5
 	// Four small nozzles' footprint.
 	engine_power = 8
 
@@ -113,6 +115,7 @@
 	desc = "Стандартное сопло для крупных кораблей. Требует подачи рабочего тела от преобразователя тяги."
 	requires_combustion = TRUE
 	circuit = /obj/item/circuitboard/machine/engine/propulsion/standard/huge
+	integrity_failure = 0.5
 	engine_power = 18
 
 /** Compatibility for maps using the former fuel-specific nozzle paths. */
@@ -306,6 +309,7 @@
 	// It sits in the exhaust bay, as the native nozzles do.
 	resistance_flags = FIRE_PROOF
 	max_integrity = 300
+	integrity_failure = 0.5
 	use_power = IDLE_POWER_USE
 	idle_power_usage = BASE_MACHINE_IDLE_CONSUMPTION * 0.25
 	circuit = /obj/item/circuitboard/machine/engine/heater/combustion
@@ -315,8 +319,6 @@
 	var/datum/weakref/core
 	/// Delivered power remains available between native atmosphere ticks.
 	var/delivered_fraction = 0
-	/// Fraction of one converter's rated supply allotted by the central source.
-	var/flow_share = 1
 
 // Existing installations retain their native pipe layers and use the source's working fluid.
 /obj/machinery/atmospherics/components/unary/ship_engine_heater/large
@@ -453,8 +455,7 @@
 	var/obj/machinery/power/shuttle_engine/engine = nozzle?.resolve()
 	var/obj/docking_port/mobile/overmap_ship/ship = engine?.connected_ship
 	var/obj/machinery/atmospherics/components/binary/overmap_fusion_core/reactor = core?.resolve()
-	var/rated_thrust = reactor ? (reactor.propellant_gas == /datum/gas/helium ? 8 : 2) * flow_share : 1
-	var/capacity = engine ? min(1, rated_thrust / max(1, engine.engine_power)) : 0
+	var/capacity = reactor ? 1 : 1 / max(1, engine?.engine_power)
 	if(!ship?.engines_running)
 		return ready * capacity
 	. = min(ready, delivered_fraction) * capacity
@@ -473,8 +474,8 @@
 	var/load = map?.commanded_thrust() || 0
 	var/obj/machinery/atmospherics/components/binary/overmap_fusion_core/reactor = core?.resolve()
 	var/gas_type = reactor?.propellant_gas || /datum/gas/plasma
-	var/flow = reactor ? reactor.converter_flow * flow_share : 1.56
-	if(gas_type == /datum/gas/plasma && reactor?.overdrive_active())
+	var/flow = reactor ? reactor.converter_flow_per_thrust * engine.engine_power : 1.56
+	if(reactor?.overdrive_active())
 		flow *= OVERMAP_CORE_OVERDRIVE_OUTPUT
 	var/requested = flow * max(0.15, load) * seconds_per_tick
 	var/datum/gas_mixture/air = airs[1]
@@ -562,22 +563,30 @@
 /obj/machinery/computer/overmap_engine_console/ui_status(mob/user, datum/ui_state/state)
 	return overmap_console_status(user, ..())
 
+/// Describe an installed nozzle's actual blocker using the propulsion interlocks.
+/obj/docking_port/mobile/overmap_ship/proc/engine_readiness(obj/machinery/power/shuttle_engine/engine, thrust_percent)
+	if(!engine.crew_enabled)
+		return "Отключено с пульта"
+	if(engine.requires_combustion)
+		var/obj/machinery/atmospherics/components/unary/ship_engine_heater/feed = engine.combustion_feed?.resolve()
+		if(!feed)
+			return "Преобразователь не подключён"
+		var/fault = feed.unavailable_reason()
+		if(fault)
+			return fault
+	else if(engine.machine_stat & BROKEN)
+		return "Повреждено"
+	if(!engines_running)
+		return "Готово"
+	return thrust_percent >= 100 ? "Работает" : "Ограниченная тяга"
+
 /obj/machinery/computer/overmap_engine_console/ui_data(mob/user)
 	var/obj/docking_port/mobile/overmap_ship/ship = vessel()
 	if(!ship?.get_navigation())
 		return list("missing" = TRUE)
 	var/list/engines = list()
 	for(var/obj/machinery/power/shuttle_engine/engine as anything in sortTim(ship.engine_list.Copy(), GLOBAL_PROC_REF(cmp_overmap_engine_position)))
-		var/obj/machinery/atmospherics/components/unary/ship_engine_heater/feed = engine.combustion_feed?.resolve()
 		var/thrust = round(ship.engine_output(engine) * 100)
-		var/status
-		if(!engine.crew_enabled)
-			status = "Отключено с пульта"
-		else if(engine.requires_combustion)
-			status = feed ? feed.unavailable_reason() : "Преобразователь не подключён"
-		else if(engine.machine_stat & BROKEN)
-			status = "Повреждено"
-		status ||= ship.engines_running ? (thrust >= 100 ? "Работает" : "Ограниченная тяга") : "Готово"
 		var/size = "Малое"
 		if(engine.bound_width > 2 * ICON_SIZE_X)
 			size = "Огромное"
@@ -589,7 +598,7 @@
 			"power" = engine.engine_power,
 			"enabled" = engine.crew_enabled,
 			"integrity" = round(100 * engine.get_integrity() / engine.max_integrity),
-			"status" = status,
+			"status" = ship.engine_readiness(engine, thrust),
 			"thrust" = thrust,
 		))
 	return list(

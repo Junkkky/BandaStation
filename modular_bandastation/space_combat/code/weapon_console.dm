@@ -23,28 +23,7 @@
 	. = ..()
 	var/datum/tgui/window = open_overmap_console(user, ui, "ShipWeapons", window_type = /datum/tgui/overmap_chart)
 	if(window)
-		apply_overmap_console_refresh(window)
-
-/// A calm gun deck only needs the slow heartbeat; live fire, reloads and a moving hull keep the normal cycle.
-/obj/machinery/computer/overmap_weapon_console/overmap_console_refreshing()
-	var/obj/docking_port/mobile/overmap_ship/hull = current_vessel()
-	var/datum/overmap/navigation/space/map = hull?.get_navigation()
-	if(QDELETED(map))
-		return FALSE
-	var/datum/overmap/sector/space/sector = map.sector
-	if(length(sector?.kinetic_shots) || length(sector?.kinetic_impacts) || map.observer.active_radar_enabled || map.observer.next_scan > world.time)
-		return TRUE
-	if(map.helm_engaged || map.motion.speed > OVERMAP_NAV_STOPPED_SPEED || map.preparing || map.relocating \
-		|| map.berth_operation || map.jump || map.ship_docking)
-		return TRUE
-	for(var/obj/machinery/overmap_autocannon/gun as anything in hull.ship_autocannons)
-		if(gun.firing_burst || COOLDOWN_TIMELEFT(gun, burst_cooldown) > 0)
-			return TRUE
-		if(hull.combat_power_managed && gun.capacitor_charge < gun.capacitor_capacity)
-			return TRUE
-		if(!isnull(gun.last_shot_time) && world.time - gun.last_shot_time <= 1 SECONDS)
-			return TRUE
-	return FALSE
+		apply_overmap_console_refresh(window, fast_refresh = OVERMAP_GUNNERY_REFRESH)
 
 /obj/machinery/computer/overmap_weapon_console/ui_status(mob/user, datum/ui_state/state)
 	if(!current_vessel())
@@ -136,10 +115,6 @@
 	if(QDELETED(map))
 		return FALSE
 	switch(action)
-		if("radar_lock")
-			return map.lock_radar_contact(params["id"])
-		if("radar_unlock")
-			return map.clear_radar_lock()
 		if("scan")
 			return map.observer.toggle_active_radar()
 		if("fire")

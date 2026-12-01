@@ -1,5 +1,8 @@
 /// Astronomical units per sector unit, for crew-facing distances.
 #define OVERMAP_SPACE_AU_SCALE 0.001
+/// Refresh interval for the gunnery chart and maximum age of shared chart data.
+#define OVERMAP_GUNNERY_REFRESH (0.4 SECONDS)
+
 /// Nominal draw per radar mode from a managed ship's Systems circuit.
 #define OVERMAP_RADAR_PASSIVE_POWER (1 KILO WATTS)
 #define OVERMAP_RADAR_ACTIVE_POWER (1 KILO WATTS)
@@ -92,8 +95,10 @@
 #define OVERMAP_CORE_EXHAUST_TEMPERATURE 3000
 /// Outlet line pressure above which the fusion core stops adding helium, in kPa.
 #define OVERMAP_CORE_EXHAUST_PRESSURE 1000
-/// Electric power the fusion core feeds into its grid at full output.
+/// Reference power for the fusion core's casing heat calculation.
 #define OVERMAP_CORE_POWER (600 KILO WATTS)
+/// Electrical rating matched to the two 50 kW charge inputs on Raven and Patrol.
+#define OVERMAP_CORE_ELECTRICAL_RATING (100 KILO WATTS)
 /// Output multiplier of the fusion core's overdrive.
 #define OVERMAP_CORE_OVERDRIVE_OUTPUT 1.5
 /// Fuel multiplier of the fusion core's overdrive.
@@ -114,8 +119,6 @@
 #define OVERMAP_SPACE_REFERENCE_THRUST 0.03
 /// Top speed of a hull at the reference thrust ratio.
 #define OVERMAP_SPACE_REFERENCE_SPEED 5
-/// Absolute top speed; also the full scale of the helm speedometer.
-#define OVERMAP_SPACE_MAX_SPEED 8
 /// Hull tiles of a ship turning at the base turn rate; lighter hulls turn faster.
 #define OVERMAP_SPACE_REFERENCE_MASS 250
 /// Constant slight deceleration of every hull per second, so a dead ship does not drift forever.

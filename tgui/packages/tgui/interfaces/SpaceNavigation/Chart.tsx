@@ -116,8 +116,6 @@ type Props = {
   hoveredTarget: string | null;
   focusedContact: number | null;
   onContact: (id: number) => void;
-  onLock?: (id: number) => void;
-  onUnlock?: () => void;
   onSite?: (id: string) => void;
   selectableSites?: string[];
   onPad?: (number: number) => void;
@@ -133,8 +131,6 @@ export function Chart({
   focusedContact,
   onAim,
   onContact,
-  onLock,
-  onUnlock,
   onSite,
   selectableSites,
   onPad,
@@ -146,9 +142,6 @@ export function Chart({
   hoveredTarget,
 }: Props) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [menu, setMenu] = useState<(Position & { id: number }) | null>(null);
-  const menuContact =
-    menu && data.ship_contacts.find((contact) => contact.id === menu.id);
   const drag = useRef<Position | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const camera = useRef<SVGGElement>(null);
@@ -286,7 +279,6 @@ export function Chart({
         }
         onContextMenu={(event) => event.preventDefault()}
         onMouseDown={(event) => {
-          setMenu(null);
           if (event.button !== 2) return;
           event.preventDefault();
           drag.current = { x: event.clientX, y: event.clientY };
@@ -722,7 +714,7 @@ export function Chart({
             })}
             {data.ship_contacts.map((contact) => {
               const p = point(contact.x, contact.y);
-              const locked = data.target_lock?.id === contact.id;
+              const locked = !tactical && data.target_lock?.id === contact.id;
               const course =
                 (Math.atan2(contact.vx ?? 0, contact.vy ?? 0) * 180) / Math.PI;
               const lost =
@@ -737,18 +729,6 @@ export function Chart({
                   aria-label={`${contact.fauna ? 'Биосигнатура' : 'Контакт'} ${contact.id} · ${contactName(contact)}`}
                   aria-pressed={contact.id === focusedContact}
                   opacity={lost ? 0.45 : 1}
-                  onMouseDown={(event) => {
-                    if (event.button === 2 && onLock) event.stopPropagation();
-                  }}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    if (onLock)
-                      setMenu({
-                        id: contact.id,
-                        x: event.clientX,
-                        y: event.clientY,
-                      });
-                  }}
                   onClick={(event) => {
                     onContact(contact.id);
                     if (onAim) {
@@ -799,9 +779,7 @@ export function Chart({
                   <text
                     className="nav-object-label nav-chart-label nav-chart-label--contact"
                     x={
-                      tactical && (locked || contact.id === focusedContact)
-                        ? 25
-                        : 14
+                      tactical && contact.id === focusedContact ? 25 : 14
                     }
                     y={4}
                     pointerEvents="none"
@@ -944,7 +922,7 @@ export function Chart({
                   strokeWidth={0.85}
                 >
                   <path
-                    d="M-16-9v-7h7m18 0h7v7m0 18v7h-7m-18 0h-7V9M0-22v8m0 28v8M-22 0h8m28 0h8"
+                    d="M-13-7v-6h6m14 0h6v6m0 14v6h-6m-14 0h-6V7M0-18v6m0 24v6M-18 0h6m24 0h6"
                     strokeDasharray={aimValid ? undefined : '2 2'}
                   />
                   <path d="M-2 0H2M0-2V2" />
@@ -1073,45 +1051,6 @@ export function Chart({
           />
         )}
       </svg>
-      {menu && menuContact && (
-        <div
-          className="SpaceNavigation__contact-menu"
-          style={{
-            position: 'fixed',
-            zIndex: 20,
-            left: Math.min(menu.x, window.innerWidth - 186),
-            top: Math.min(menu.y, window.innerHeight - 108),
-          }}
-        >
-          <Button
-            disabled={!menuContact.trackable}
-            onClick={() => {
-              onLock?.(menuContact.id);
-              setMenu(null);
-            }}
-          >
-            Захватить цель
-          </Button>
-          {!!data.target_lock && (
-            <Button
-              onClick={() => {
-                onUnlock?.();
-                setMenu(null);
-              }}
-            >
-              Снять захват
-            </Button>
-          )}
-          <Button
-            onClick={() => {
-              onContact(menuContact.id);
-              setMenu(null);
-            }}
-          >
-            Информация о контакте
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

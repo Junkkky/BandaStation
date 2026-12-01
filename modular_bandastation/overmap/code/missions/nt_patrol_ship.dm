@@ -50,6 +50,11 @@
 	name = "Эсминец НТ: машинное отделение"
 	icon_state = "engineering"
 
+/// Separate compartment for the patrol plasma turbine and its local atmosphere.
+/area/shuttle/overmap_ship/nt_patrol/engineering/reactor
+	name = "Эсминец НТ: реакторная"
+	icon_state = "reactor"
+
 /// EVA storage and the separate surface airlock.
 /area/shuttle/overmap_ship/nt_patrol/eva
 	name = "Эсминец НТ: шлюз"

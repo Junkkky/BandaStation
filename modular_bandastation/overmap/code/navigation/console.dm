@@ -72,9 +72,12 @@
 		/datum/design/board/stationtrauma_large_engine,
 		/datum/design/board/stationtrauma_converter,
 		/datum/design/board/stationtrauma_ship_generator,
+		/datum/design/board/overmap_fusion_core,
 		/datum/design/board/stationtrauma_plasma_core,
 		/datum/design/board/stationtrauma_plasma_turbine,
 		/datum/design/board/stationtrauma_compact_core,
+		/datum/design/board/overmap_combat_power,
+		/datum/design/board/overmap_ship_shield,
 	)
 
 /obj/machinery/computer/overmap_navigation/ui_interact(mob/user, datum/tgui/ui)
@@ -117,7 +120,7 @@
 /** The ship's sensor chart, shared by the helm and fire-control stations. */
 /datum/overmap/navigation/space/proc/navigation_chart_data(include_navigation = TRUE, include_weapon_effects = TRUE)
 	var/list/snapshot = console_chart_snapshot(include_navigation, include_weapon_effects)
-	return list(
+	var/list/data = list(
 		"x" = motion.sector_x, "y" = motion.sector_y,
 		"vx" = motion.velocity_x, "vy" = motion.velocity_y, "trajectory" = include_navigation ? predict_trajectory() : list(),
 		"course" = motion.heading,
@@ -134,9 +137,12 @@
 		"scan_age" = isnull(observer.last_ping) ? null : (world.time - observer.last_ping) / (1 SECONDS),
 		"radar" = observer.radar_data(),
 		"emissions" = include_navigation ? snapshot["emissions"] : null,
-		"target_lock" = radar_lock_data(),
-		"target_lost" = radar_target_lost,
 	)
+	if(include_navigation)
+		data["target_lock"] = radar_lock_data()
+		data["target_lost"] = radar_target_lost
+		data["target_last_known"] = radar_target_lost ? radar_target_data(radar_target_sample) : null
+	return data
 
 /obj/machinery/computer/overmap_navigation/ui_static_data(mob/user)
 	var/datum/overmap/navigation/space/map = vessel?.get_navigation()
@@ -180,7 +186,7 @@
 		"can_approach_biosignature" = map.can_approach_biosignature(),
 		"jumping" = !!jump, "can_cancel_jump" = !!map.jump,
 		"ordered_course" = map.requested_heading,
-		"speed" = map.motion.speed, "throttle" = !isnull(manoeuvre?.started) ? round(100 * map.commanded_thrust()) * vessel.engines_running : map.throttle, "speed_scale" = OVERMAP_SPACE_MAX_SPEED,
+		"speed" = map.motion.speed, "throttle" = !isnull(manoeuvre?.started) ? round(100 * map.commanded_thrust()) * vessel.engines_running : map.throttle,
 		"maneuver_direction" = map.maneuver_direction,
 		"braking" = map.braking, "braking_distance" = map.get_braking_distance(),
 		"emergency_braking" = map.emergency_braking && vessel.has_power(),
@@ -191,6 +197,14 @@
 		"afterburner" = !!reactor?.overdrive,
 		"can_afterburner" = !!reactor && reactor.active && !reactor.tripped && !map.quiet_running.phase,
 		"throttle_limit" = map.quiet_running.quiet_throttle_limit(),
+		"quiet_phase" = map.quiet_running.phase,
+		"own_stealth" = map.stealth_equipment()?.radar_status(),
+		"own_signature" = list(
+			"total" = round(map.radar_signature(), 0.01),
+			"hull" = round(map.signature.radar_hull_return, 0.01),
+			"thermal" = round(map.signature.radar_thermal_return, 0.01),
+			"electromagnetic" = round(map.signature.radar_electromagnetic_return, 0.01),
+		),
 		"core_heat" = reactor ? round(reactor.heat) : null,
 		"fuel" = vessel.fuel_gauges(),
 		"engine_fault" = engine_fault,
