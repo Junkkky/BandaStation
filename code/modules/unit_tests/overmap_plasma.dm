@@ -2,8 +2,8 @@
 /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply
 	abstract_type = /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply
 	/// Propulsion installation replacing the fixture's fusion core.
-	var/block_type = /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/turbine
-	var/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma/block
+	var/block_type = /obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/turbine
+	var/obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/block
 	/// Physical battery cells supply the actual cable grid.
 	var/obj/machinery/power/smes/battery
 	var/obj/structure/cable/supply
@@ -71,26 +71,26 @@
 	var/datum/powernet/grid = supply.powernet
 	block.parents[1].reconcile_air()
 	block.process(2)
-	TEST_ASSERT_EQUAL(navigation.engine_output(nozzle), 0, "Cold start must still wait for operating temperature")
+	TEST_ASSERT_EQUAL(ship.engine_output(nozzle), 0, "Cold start must still wait for operating temperature")
 	TEST_ASSERT(grid.newavail > 0, "A cold turbine must start generating from its plasma without electrical input")
 	for(var/interval in 1 to 25)
 		burn()
-		if(navigation.engine_output(nozzle) > 0)
+		if(ship.engine_output(nozzle) > 0)
 			break
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "A warm turbine must start the actual nozzle")
 	navigation.throttle = 100
 	burn()
 	TEST_ASSERT_EQUAL(energy_to_power(grid.newavail), 300 KILO WATTS, "Standard turbine output must be 300 kW")
-	TEST_ASSERT(navigation.engine_output(nozzle) > 0, "The hot plasma remaining after the burn must deliver thrust")
+	TEST_ASSERT(ship.engine_output(nozzle) > 0, "The hot plasma remaining after the burn must deliver thrust")
 	TEST_ASSERT(block.toggle_overdrive(), "A warm turbine can engage boost")
 	burn()
 	TEST_ASSERT_EQUAL(energy_to_power(grid.newavail), 450 KILO WATTS, "Boost must increase real generation")
 	TEST_ASSERT(block.control("power", list()), "Stop the warmed turbine")
-	TEST_ASSERT_EQUAL(navigation.engine_output(nozzle), 0, "Stopping the turbine must immediately deny thrust from its remaining buffer")
+	TEST_ASSERT_EQUAL(ship.engine_output(nozzle), 0, "Stopping the turbine must immediately deny thrust from its remaining buffer")
 
 /// Stored electrical energy must pay for a different machine on the same physical cable and gas fixture.
 /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply/electrical
-	block_type = /obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma
+	block_type = /obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma
 
 /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply/electrical/Run()
 	var/datum/powernet/grid = supply.powernet
@@ -111,17 +111,17 @@
 	TEST_ASSERT(readings["charge"] > offered_charge && readings["charge"] < initial_charge, "The cells must recover unused energy while paying for actual heater work")
 	for(var/interval in 1 to 25)
 		burn()
-		if(navigation.engine_output(nozzle) > 0)
+		if(ship.engine_output(nozzle) > 0)
 			break
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "The battery-powered block must warm up and start the nozzle")
 	navigation.throttle = 100
 	burn()
 	TEST_ASSERT(block.power_draw > 0 && block.power_draw <= 170 KILO WATTS, "Nominal operation must draw within the electrical rating")
-	var/thrust = navigation.engine_output(nozzle)
+	var/thrust = ship.engine_output(nozzle)
 	TEST_ASSERT(thrust > 0, "The gas heated with stored energy must deliver thrust")
 	TEST_ASSERT(block.toggle_overdrive(), "The powered and warm block must allow boost")
 	burn()
-	TEST_ASSERT(navigation.engine_output(nozzle) > thrust, "Boost must increase delivered nozzle thrust")
+	TEST_ASSERT(ship.engine_output(nozzle) > thrust, "Boost must increase delivered nozzle thrust")
 	battery.output_attempt = FALSE
 	burn()
 	grid.reset()
@@ -129,7 +129,7 @@
 	block.process(2)
 	TEST_ASSERT_EQUAL(block.power_draw, 0, "Cutting the supply must end electrical heating")
 	TEST_ASSERT_EQUAL(block.airs[1].moles[/datum/gas/plasma], remaining_gas, "A dead cable must not remove more inlet gas")
-	TEST_ASSERT_EQUAL(navigation.engine_output(nozzle), 0, "A hot but unpowered heater must immediately deny thrust")
+	TEST_ASSERT_EQUAL(ship.engine_output(nozzle), 0, "A hot but unpowered heater must immediately deny thrust")
 
 /// Healthy protection trips before a leak; breaking the real casing releases its actual plasma.
 /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply/protection/Run()
@@ -181,7 +181,7 @@
 		part.melee_attack_chain(builder, frame, list())
 	builder.put_in_hands(screwdriver)
 	screwdriver.melee_attack_chain(builder, frame, list())
-	block = locate(/obj/machinery/atmospherics/components/binary/stationtrauma_fusion_core/plasma) in mount
+	block = locate(/obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma) in mount
 	TEST_ASSERT(block, "The native frame must rebuild the turbine subtype")
 	reactor = block
 	installation += block
@@ -210,14 +210,14 @@
 	block.auto = FALSE
 	for(var/interval in 1 to 20)
 		burn()
-		if(navigation.engine_output(nozzle) > 0)
+		if(ship.engine_output(nozzle) > 0)
 			break
-	TEST_ASSERT(navigation.engine_output(nozzle) > 0, "The rebuilt turbine installation must resume actual gas-powered thrust: [feed.unavailable_reason()], fuel=[block.airs[1].moles[/datum/gas/plasma]], power=[block.power_draw], output=[block.output], delivered=[feed.delivered_fraction]")
+	TEST_ASSERT(ship.engine_output(nozzle) > 0, "The rebuilt turbine installation must resume actual gas-powered thrust: [feed.unavailable_reason()], fuel=[block.airs[1].moles[/datum/gas/plasma]], power=[block.power_draw], output=[block.output], delivered=[feed.delivered_fraction]")
 
 /// A physical quarter-turn must preserve a restricted fuel pipe and directional electrical isolation.
 /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply/rotation
 	/// Native ports refuse ordinary qdel, so teardown must explicitly release this fixture's berth.
-	var/obj/docking_port/stationary/stationtrauma_space_surface/pad
+	var/obj/docking_port/stationary/overmap_surface/pad
 
 /datum/unit_test/overmap_standard_dock/nozzles/plasma_supply/rotation/Destroy()
 	if(pad)
@@ -237,7 +237,7 @@
 		pipe.atmos_init()
 	replace_feed()
 	TEST_ASSERT(block.parents[1] != block.parents[2], "The restricted inlet must separate adjacent cold and hot networks")
-	pad = allocate(/obj/docking_port/stationary/stationtrauma_space_surface, locate(40, 40, ship.z))
+	pad = allocate(/obj/docking_port/stationary/overmap_surface, locate(40, 40, ship.z))
 	pad.width = ship.width
 	pad.height = ship.height
 	pad.dwidth = ship.dwidth
@@ -246,7 +246,7 @@
 	var/list/bounds = pad.return_coords()
 	prepare_vacuum(locate(min(bounds[1], bounds[3]) - 1, min(bounds[2], bounds[4]) - 1, pad.z), locate(max(bounds[1], bounds[3]) + 1, max(bounds[2], bounds[4]) + 1, pad.z), navigation.exterior)
 	site.berth = pad
-	navigation.selected_destination = site.id
+	navigation.selected_site_id = site.id
 	TEST_ASSERT(navigation.relocate(pad), "The installation must rotate through actual native hull movement")
 	TEST_ASSERT(block.parents[1] != block.parents[2], "Hull rotation must not turn a restricted pipe into an unrestricted bypass")
 	var/deadline = world.time + 5 SECONDS
@@ -254,6 +254,6 @@
 	TEST_ASSERT_EQUAL(supply.powernet, battery.powernet, "The rotated cable cut must still allow the intended finite battery supply")
 	for(var/interval in 1 to 20)
 		burn()
-		if(navigation.engine_output(nozzle) > 0)
+		if(ship.engine_output(nozzle) > 0)
 			break
-	TEST_ASSERT(navigation.engine_output(nozzle) > 0, "The rotated real gas and electrical networks must continue to supply thrust")
+	TEST_ASSERT(ship.engine_output(nozzle) > 0, "The rotated real gas and electrical networks must continue to supply thrust")

@@ -418,7 +418,7 @@
 	if(!invalid_body && request_mind?.late_joiner && istype(job, /datum/job/away_mission))
 		var/datum/job/away_mission/away_job = job
 		var/datum/roundstart_away_mission/mission = away_job.get_away_mission()
-		var/obj/docking_port/mobile/stationtrauma_space/vessel = request_mind.away_mission_ship?.resolve()
+		var/obj/docking_port/mobile/overmap_ship/vessel = request_mind.away_mission_ship?.resolve()
 		invalid_body = !mission?.get_instance_limit() || !mission.is_crew_destination(spawning_mob, vessel)
 
 	// AI initialization can already hand the client to the body.
@@ -437,8 +437,12 @@
 		preserved_mind.transfer_to(spawning_mob) //won't transfer key since the mind is not active
 		preserved_mind.set_original_character(spawning_mob)
 
+	var/datum/mind/spawned_mind = spawning_mob.mind
+	var/datum/job/spawned_job = spawned_mind?.assigned_role
+	if(spawned_job)
+		spawned_mind.assigned_job_title = spawned_job.get_alt_title(preferences.alt_job_titles[spawned_job.title])
 	// BANDASTATION ADDITION - Freeze only after job-specific profile selection and the final mind transfer.
-	spawning_mob.mind?.capture_sierra_antagonist_background(player_client.prefs)
+	spawned_mind?.capture_sierra_antagonist_background(preferences)
 
 	LAZYADD(player_client.persistent_client.joined_as_slots, "[player_client.prefs.default_slot]")
 	player_client.init_verbs()

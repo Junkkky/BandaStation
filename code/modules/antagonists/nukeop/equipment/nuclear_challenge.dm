@@ -179,7 +179,7 @@ GLOBAL_LIST_EMPTY(jam_on_wardec)
 
 /// The roundstart elevator can open before the operative shuttle finishes loading.
 /obj/item/nuclear_challenge/proc/transport_is_ready()
-	if(!SSmapping.current_map?.space_overmap?["nukeops"])
+	if(!SSmapping.current_map?.overmap?["nukeops"])
 		return TRUE
 	var/datum/team/nuclear/team = nuclear_team_ref?.resolve()
 	return !team || team.overmap_ship_ref || SSshuttle.getShuttle("syndicate")
@@ -202,11 +202,11 @@ GLOBAL_LIST_EMPTY(jam_on_wardec)
 		return FALSE
 	var/datum/team/nuclear/overmap_team = get_overmap_team()
 	if(overmap_team)
-		var/obj/docking_port/mobile/stationtrauma_space/nukeops/ship = overmap_team.get_overmap_ship()
+		var/obj/docking_port/mobile/overmap_ship/nukeops/ship = overmap_team.get_overmap_ship()
 		if(!ship)
 			to_chat(user, span_boldwarning("Your shuttle is no longer available."))
 			return FALSE
-		if(overmap_team.overmap_has_departed || ship.overmap?.approach_departing || ship.overmap?.relocating)
+		if(overmap_team.overmap_has_departed || ship.get_navigation()?.berth_operation?.departing || ship.get_navigation()?.relocating)
 			to_chat(user, span_boldwarning("The shuttle has already been moved! You have forfeit the right to declare war."))
 			return FALSE
 		if(!isnull(overmap_team.overmap_war_declared_at))
