@@ -1,5 +1,5 @@
-#define OVERMAP_STATION_RADAR_PASSIVE_RANGE 1400
-#define OVERMAP_STATION_RADAR_ACTIVE_RANGE 2200
+#define OVERMAP_STATION_RADAR_PASSIVE_RANGE 750
+#define OVERMAP_STATION_RADAR_ACTIVE_RANGE 1100
 #define OVERMAP_STATION_RADAR_EMISSION_RANGE 2800
 /// The station chart changes on the 2 s sensor cycle; console refreshes share one build within a second.
 #define OVERMAP_STATION_RADAR_CACHE_TICKS 10
@@ -25,7 +25,7 @@
 			network.terminals |= src
 			network.chart_changed()
 		update_static_data_for_all_viewers()
-	if(network && radar_hardware_online() && world.time >= network.next_listen)
+	if(network && world.time >= network.next_listen)
 		network.sample()
 
 /obj/machinery/computer/overmap_station_radar/Destroy()
@@ -35,6 +35,7 @@
 /obj/machinery/computer/overmap_station_radar/proc/disconnect_radar()
 	if(radar_network)
 		radar_network.terminals -= src
+		radar_network.update_active_radar_sound()
 		radar_network.chart_changed()
 		radar_network = null
 
@@ -195,25 +196,21 @@
 
 /// All connected consoles advance the same station sensor on its passive refresh schedule.
 /datum/overmap/observer/station/proc/sample(active = FALSE)
-	if(!radar_online())
-		return FALSE
-	if(!active && world.time < next_listen)
-		return TRUE
-	if(active)
-		if(!begin_radar_pulse())
-			return FALSE
-	else
+	if(!active)
+		if(world.time < next_listen)
+			return radar_online()
 		next_listen = world.time + OVERMAP_RADAR_REFRESH
+		update_active_radar_sound()
+	if(!radar_online() || (active && !begin_radar_pulse()))
+		return FALSE
 	var/reach = active ? active_radar_range() : passive_radar_range()
-	observe_ships(reach, passive = !active)
-	observe_radar_sites(reach)
+	var/found = observe_ships(reach, passive = !active)
+	found += observe_radar_sites(reach)
+	announce_new_radar_contacts(found)
 	prune_radar_contacts()
 	prune_radar_emissions()
 	if(active)
 		emit_radar_pulse()
-		var/obj/machinery/device = radar_power_source()
-		if(device)
-			playsound(device, 'sound/machines/radar-ping.ogg', 50, FALSE)
 	else if(active_radar_enabled)
 		sample(active = TRUE)
 	chart_changed()

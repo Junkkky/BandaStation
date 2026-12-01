@@ -10,7 +10,7 @@ import type { NavigationData } from './types';
 
 afterEach(resetStore);
 
-it('shows and clears the shared radar lock on an open helm chart', () => {
+it('shows and clears the navigation radar lock on an open helm chart', () => {
   const contact = fixture.data.ship_contacts[0];
   const chart = { ...fixture.data, target_lock: null };
   store.set(gameDataAtom, chart);

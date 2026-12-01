@@ -8,6 +8,8 @@
 	icon = 'modular_bandastation/space_combat/icons/patrol_machines.dmi'
 	icon_state = "distributor"
 	anchored = TRUE
+	integrity_failure = 0.5
+	circuit = /obj/item/circuitboard/machine/overmap_combat_power
 	use_power = IDLE_POWER_USE
 	power_channel = AREA_USAGE_ENVIRON
 	idle_power_usage = BASE_MACHINE_IDLE_CONSUMPTION
@@ -34,6 +36,18 @@
 	var/shield_watts = 0
 	var/system_watts = 0
 	var/weapon_watts = 0
+	/// Paid regulator power in the most recent distribution interval.
+	var/engine_watts = 0
+	/// Full-load electrical rating of the available engines in the last interval.
+	var/engine_rated_watts = 0
+	/// Paid receiver and pulse capacitor power in the most recent interval.
+	var/passive_radar_watts = 0
+	var/active_radar_watts = 0
+	/// Uncapped requests from the equipment in the last distribution interval.
+	var/engine_requested_watts = 0
+	var/shield_requested_watts = 0
+	var/weapon_requested_watts = 0
+	var/active_radar_requested_watts = 0
 
 /obj/docking_port/mobile/overmap_ship
 	/// Equipped hulls retain their managed power circuit even if the distributor is destroyed.
@@ -66,6 +80,33 @@
 		var/obj/machinery/overmap_ship_shield/new_shield = ship.combat_shield_ref?.resolve()
 		new_shield?.update_appearance(UPDATE_ICON_STATE)
 
+/obj/machinery/overmap_combat_power/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
+	. = ..()
+	// Shuttle relocation updates the hull and its contents separately.
+	if(momentum_change && old_loc != loc && !QDELETED(src))
+		connect_to_shuttle(FALSE, isturf(loc) ? SSshuttle.get_containing_shuttle(src) : null)
+
+/obj/machinery/overmap_combat_power/screwdriver_act(mob/living/user, obj/item/tool)
+	return default_deconstruction_screwdriver(user, tool)
+
+/obj/machinery/overmap_combat_power/crowbar_act(mob/living/user, obj/item/tool)
+	return default_deconstruction_crowbar(user, tool)
+
+/obj/item/circuitboard/machine/overmap_combat_power
+	name = /obj/machinery/overmap_combat_power::name
+	greyscale_colors = CIRCUIT_COLOR_ENGINEERING
+	build_path = /obj/machinery/overmap_combat_power
+	req_components = list(
+		/datum/stock_part/capacitor = 2,
+		/datum/stock_part/matter_bin = 1,
+	)
+
+/datum/design/board/overmap_combat_power
+	parent_type = /datum/design/board/stationtrauma_engine
+	name = /obj/machinery/overmap_combat_power::name
+	desc = /obj/machinery/overmap_combat_power::desc
+	build_path = /obj/item/circuitboard/machine/overmap_combat_power
+
 /obj/machinery/overmap_combat_power/Destroy()
 	SSmachines.processing_late -= src
 	connect_to_shuttle(FALSE, null)
@@ -81,6 +122,9 @@
 	if(engine_limit)
 		ship?.get_navigation()?.advance()
 	bus_watts = available_watts = shield_watts = system_watts = weapon_watts = 0
+	engine_watts = passive_radar_watts = active_radar_watts = 0
+	engine_rated_watts = 0
+	engine_requested_watts = shield_requested_watts = weapon_requested_watts = active_radar_requested_watts = 0
 	engine_limit = start_engine_limit = passive_radar_fraction = active_radar_fraction = radar_charge = 0
 	var/obj/machinery/overmap_ship_shield/shield = ship?.combat_shield_ref?.resolve()
 	shield?.set_raised(FALSE)
@@ -128,9 +172,13 @@
 	var/obj/machinery/computer/overmap_stealth/cloak = ship?.get_navigation()?.stealth_equipment(requested_only = TRUE)
 	if(cloak?.paid_watts > max(0, system_budget - passive_watts))
 		cloak.disable_cloak()
-	var/engine_ceiling = max(0, system_budget - passive_watts - (cloak?.paid_watts || 0)) / OVERMAP_COMBAT_ENGINE_POWER
-	engine_limit = min(engine_limit, engine_ceiling)
-	start_engine_limit = min(start_engine_limit, engine_ceiling)
+	var/engine_budget = max(0, system_budget - passive_watts - (cloak?.paid_watts || 0))
+	if(engine_requested_watts)
+		engine_limit = min(engine_limit, engine_budget / engine_requested_watts)
+	if(engine_rated_watts)
+		start_engine_limit = min(start_engine_limit, engine_budget / (engine_rated_watts * OVERMAP_COMBAT_ENGINE_IDLE_LOAD))
+	if(!engine_requested_watts)
+		engine_limit = start_engine_limit
 	var/obj/machinery/overmap_ship_shield/shield = ship?.combat_shield_ref?.resolve()
 	if(shield && bus_watts * shields / 100 < OVERMAP_SHIP_SHIELD_HOLD_POWER)
 		shield.set_raised(FALSE)
@@ -157,14 +205,15 @@
 	var/remaining = budget - passive_energy
 	var/cloak_energy = cloak_demand <= min(remaining, system_capacity - passive_energy) ? cloak_demand : 0
 	remaining -= cloak_energy
-	var/shield_energy = min(bus_capacity * shield_share / 100, shield?.power_demand(ship, seconds_per_tick) || 0)
-	var/engine_rating = OVERMAP_COMBAT_ENGINE_POWER * seconds_per_tick
-	var/engine_capacity = min(system_capacity - passive_energy - cloak_energy, engine_rating)
-	// Only quiet running unloads the regulators when coasting.
-	var/engine_demand = ship.engines_running ? (ship.get_navigation()?.engine_fraction(regulated = FALSE) || 0) : 0
-	if(map?.quiet_running.phase)
-		engine_demand *= map.commanded_thrust()
-	var/engine_energy = engine_capacity * engine_demand
+	var/shield_demand = shield?.power_demand(ship, seconds_per_tick) || 0
+	var/shield_energy = min(bus_capacity * shield_share / 100, shield_demand)
+	var/engine_capacity = system_capacity - passive_energy - cloak_energy
+	// Compute demand before applying the previous grant, so recovery from a brownout cannot feed back on itself.
+	var/engine_rating = ship.delivered_engine_power(regulated = FALSE) * OVERMAP_COMBAT_ENGINE_UNIT_POWER * seconds_per_tick
+	var/engine_idle = engine_rating * OVERMAP_COMBAT_ENGINE_IDLE_LOAD
+	var/coast_load = map?.quiet_running.phase ? 0 : engine_idle
+	var/engine_demand = ship.engines_running ? max(coast_load, engine_rating * (map?.commanded_thrust() || 0)) : 0
+	var/engine_energy = min(engine_capacity, engine_demand)
 	var/weapon_demand = 0
 	for(var/obj/machinery/overmap_autocannon/gun as anything in ship.ship_autocannons)
 		weapon_demand += gun.charge_demand(ship)
@@ -180,7 +229,9 @@
 	passive_radar_fraction = passive_energy / passive_rating
 	var/active_rating = OVERMAP_RADAR_ACTIVE_POWER * seconds_per_tick
 	var/active_capacity = 0
+	var/active_demand = 0
 	if(passive_energy && map.observer.active_radar_enabled && map.observer.radar_can_emit())
+		active_demand = min(active_rating, max(0, OVERMAP_RADAR_PULSE_ENERGY - radar_charge))
 		active_capacity = min(active_rating, remaining - requested * delivered, system_capacity - passive_energy - cloak_energy - engine_energy * delivered)
 		if(active_capacity < active_rating * OVERMAP_RADAR_MIN_ACTIVE_POWER)
 			active_capacity = 0
@@ -191,15 +242,19 @@
 		return
 	active_radar_fraction = active_capacity / active_rating
 	radar_charge = min(OVERMAP_RADAR_PULSE_ENERGY, radar_charge + active_energy)
-	start_engine_limit = min(engine_capacity, remaining) / engine_rating
-
-	engine_limit = engine_energy > 0 ? engine_capacity * delivered / engine_rating : 0
-	if(map?.quiet_running.phase && !engine_demand)
-		// Keep enough headroom to accept the first thrust order while coasting.
-		engine_limit = start_engine_limit
+	start_engine_limit = engine_idle ? min(1, min(engine_capacity, remaining) / engine_idle) : 0
+	engine_limit = engine_demand ? engine_energy * delivered / engine_demand : start_engine_limit
 	bus_watts = bus_capacity / seconds_per_tick
 	available_watts = budget / seconds_per_tick
 	system_watts = (passive_energy + cloak_energy + engine_energy * delivered + active_energy) / seconds_per_tick
+	engine_watts = engine_energy * delivered / seconds_per_tick
+	passive_radar_watts = passive_energy / seconds_per_tick
+	active_radar_watts = active_energy / seconds_per_tick
+	engine_rated_watts = engine_rating / seconds_per_tick
+	engine_requested_watts = engine_demand / seconds_per_tick
+	shield_requested_watts = shield_demand / seconds_per_tick
+	weapon_requested_watts = weapon_demand / seconds_per_tick
+	active_radar_requested_watts = active_demand / seconds_per_tick
 	shield_watts = shield_energy * delivered / seconds_per_tick
 	weapon_watts = weapon_energy * delivered / seconds_per_tick
 	shield?.receive_power(shield_energy * delivered, seconds_per_tick)
@@ -221,6 +276,78 @@
 	var/obj/machinery/overmap_ship_shield/shield = combat_shield_ref?.resolve()
 	var/obj/machinery/overmap_combat_power/distributor = combat_power_ref?.resolve()
 	return shield?.raised && shield.can_project(src) && distributor?.can_route(src)
+
+/// Read the last paid interval and the current hardware restrictions for engineering.
+/datum/overmap/navigation/space/proc/engineering_system_data()
+	if(QDELETED(vessel))
+		return null
+	var/obj/machinery/overmap_combat_power/distributor = vessel.combat_power_ref?.resolve()
+	var/metered = distributor?.can_route(vessel)
+	var/obj/machinery/overmap_ship_shield/shield = vessel.combat_shield_ref?.resolve()
+	var/obj/machinery/computer/overmap_stealth/cloak = stealth_equipment()
+	var/list/cloak_status = cloak?.radar_status()
+	var/engine_limit = engine_fraction()
+	var/engine_status = "Готовы"
+	if(!length(vessel.engine_list))
+		engine_status = "Сопла отсутствуют"
+	else if(!vessel.engines_running)
+		var/obj/machinery/atmospherics/components/binary/overmap_fusion_core/core = vessel.fusion_core?.resolve()
+		engine_status = core?.thrust_block_reason() || "Выключены"
+	else if(!engine_limit)
+		engine_status = "Нет тяги. Проверьте подачу газа, сопла и питание"
+	else if(engine_limit < engine_fraction(regulated = FALSE))
+		engine_status = "Тяга ограничена боевым питанием"
+
+	var/list/nozzles = list()
+	for(var/obj/machinery/power/shuttle_engine/engine as anything in sortTim(vessel.engine_list.Copy(), GLOBAL_PROC_REF(cmp_overmap_engine_position)))
+		var/thrust = round(vessel.engine_output(engine) * 100)
+		nozzles += list(list("name" = engine.name, "status" = vessel.engine_readiness(engine, thrust), "thrust" = thrust))
+
+	var/shield_status = "Поле поднято"
+	if(!shield)
+		shield_status = "Генератор отсутствует"
+	else if(!shield.hardware_ready(vessel))
+		shield_status = "Генератор повреждён, обесточен или разобран"
+	else if(!shield.enabled || quiet_running.phase)
+		shield_status = quiet_running.phase ? "Тихий режим" : "Выключены"
+	else if(!metered || distributor.shield_watts < OVERMAP_SHIP_SHIELD_HOLD_POWER)
+		shield_status = "Не хватает питания"
+	else if(!shield.raised)
+		shield_status = world.time < shield.recover_at ? "Восстановление поля" : "Накопление заряда"
+
+	var/list/weapons = list()
+	for(var/obj/machinery/overmap_autocannon/gun as anything in vessel.ship_autocannons)
+		weapons += list(list("name" = gun.name, "status" = quiet_running.phase ? "quiet" : gun.readiness(src)))
+
+	var/receiver_ready = !!radar_power_source()
+	var/list/radar = observer.radar_data()
+	var/passive_status = radar["online"] ? "Принимает" : (receiver_ready ? "Не хватает питания" : "Нет рабочего приёмника")
+	var/active_status = "Готов к импульсу"
+	var/datum/overmap/sector/space/current_sector = sector
+	if(!observer.active_radar_enabled)
+		active_status = "Выключен"
+	else if(quiet_running.phase)
+		active_status = "Тихий режим"
+	else if(istype(current_sector) && current_sector.zone_kind_at(motion.sector_x, motion.sector_y) == "nebula")
+		active_status = "Подавлен туманностью"
+	else if(!observer.radar_can_emit())
+		active_status = radar["online"] ? "Манёвр блокирует импульс" : passive_status
+	else if(!radar["active_powered"])
+		active_status = "Не хватает питания"
+	else if(radar["cooldown"] > 0 || (metered && distributor.radar_charge < OVERMAP_RADAR_PULSE_ENERGY))
+		active_status = "Восстановление между импульсами"
+
+	return list(
+		"available" = metered ? distributor.available_watts : null,
+		"engine" = list("status" = engine_status, "watts" = metered ? distributor.engine_watts : null, "requested" = metered ? distributor.engine_requested_watts : null, "effect" = round(engine_limit * 100)),
+		"nozzles" = nozzles,
+		"shield" = list("status" = shield_status, "watts" = metered ? distributor.shield_watts : null, "requested" = metered ? distributor.shield_requested_watts : null, "effect" = shield ? round(shield.charge / OVERMAP_SHIP_SHIELD_CAPACITY * 100) : null),
+		"weapon" = list("watts" = metered ? distributor.weapon_watts : null, "requested" = metered ? distributor.weapon_requested_watts : null),
+		"weapons" = weapons,
+		"passive_radar" = list("status" = passive_status, "watts" = metered ? distributor.passive_radar_watts : null, "requested" = receiver_ready ? OVERMAP_RADAR_PASSIVE_POWER : 0, "effect" = sensor_range > 0 ? round(passive_radar_range() / sensor_range * 100) : 0),
+		"active_radar" = list("status" = active_status, "watts" = metered ? distributor.active_radar_watts : null, "requested" = metered ? distributor.active_radar_requested_watts : null, "effect" = metered ? round(distributor.active_radar_fraction * 100) : null),
+		"stealth" = cloak_status,
+	)
 
 /** A console changes priorities, while the separate distributor continues to operate on its own. */
 /obj/machinery/computer/overmap_combat_power_console
@@ -295,6 +422,9 @@
 		"available_watts" = online ? bus.available_watts : 0,
 		"max_watts" = online ? bus.bus_watts : 0,
 		"thrust_limit" = round(ship?.combat_engine_limit(available = !ship.engines_running) * 100),
+		"engine_watts" = online ? bus.engine_watts : 0,
+		"engine_requested_watts" = online ? bus.engine_requested_watts : 0,
+		"engine_rated_watts" = online ? bus.engine_rated_watts : 0,
 		"shield_present" = !!shield,
 		"shield_working" = shield?.hardware_ready(ship),
 		"shield_enabled" = shield?.enabled,

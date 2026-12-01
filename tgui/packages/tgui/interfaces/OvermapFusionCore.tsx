@@ -1,17 +1,31 @@
 import {
   Box,
   Button,
+  Collapsible,
   LabeledList,
   NoticeBox,
   NumberInput,
   ProgressBar,
   Section,
+  Slider,
   Stack,
 } from 'tgui-core/components';
 import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
 import { Window } from '../layouts';
+import {
+  type StealthTelemetry,
+  stealthStatusLabel,
+  weaponStatusLabels,
+} from './SpaceNavigation/types';
+
+type SystemTelemetry = {
+  status?: string;
+  watts: number | null;
+  requested: number | null;
+  effect?: number | null;
+};
 
 type Data = {
   missing?: BooleanLike;
@@ -38,14 +52,33 @@ type Data = {
   restart_temperature: number;
   damage_temperature: number;
   critical_temperature: number;
+  meltdown_seconds?: number | null;
   chamber_heat: number;
   coolant_heat?: number;
+  coolant_status?: string;
   power: number;
   fuel_flow: number;
   injection_limit: number;
   injection_max: number;
   grid: BooleanLike;
-  batteries: { charge: number; charging: BooleanLike; input: number }[];
+  batteries: {
+    charge: number;
+    stored_kj?: number;
+    input: number;
+    output?: number;
+    fault?: BooleanLike;
+  }[];
+  ship_systems?: {
+    available: number | null;
+    engine: SystemTelemetry;
+    nozzles: { name: string; status: string; thrust: number }[];
+    shield: SystemTelemetry;
+    weapon: SystemTelemetry;
+    passive_radar: SystemTelemetry;
+    active_radar: SystemTelemetry;
+    stealth: StealthTelemetry;
+    weapons: { name: string; status: keyof typeof weaponStatusLabels | 'quiet' }[];
+  } | null;
   exhaust_pressure: number;
   room_temperature: number | null;
   radiation: number;
@@ -73,11 +106,12 @@ export const OvermapFusionCore = () => {
         <Stack>
           <Stack.Item grow>
             <Reaction />
+            <Safety />
           </Stack.Item>
           <Stack.Item width="300px">
             <QuietRunning />
             <Grid />
-            <Safety />
+            <Circuits />
           </Stack.Item>
         </Stack>
       </Window.Content>
@@ -134,6 +168,11 @@ function Reaction() {
         </Button>
       }
     >
+      {data.meltdown_seconds != null && (
+        <NoticeBox danger>
+          До разрушения ядра {data.meltdown_seconds} с. Остановите установку.
+        </NoticeBox>
+      )}
       {!!data.tripped && (
         <NoticeBox danger>
           Аварийная остановка. Повторный пуск при {data.restart_temperature} °C
@@ -166,6 +205,15 @@ function Reaction() {
           </Button>
         </LabeledList.Item>
         <LabeledList.Item label="Мощность (задание)">
+          <Slider
+            value={Math.min(data.level, 100)}
+            disabled={!!data.auto}
+            minValue={0}
+            maxValue={100}
+            step={5}
+            unit="%"
+            onChange={(_, value) => act('level', { value })}
+          />
           <NumberInput
             value={data.level}
             disabled={!!data.auto}
@@ -281,12 +329,109 @@ function Grid() {
                 bad: [-Infinity, 0.2],
               }}
             >
-              {battery.charge} %{' '}
-              {battery.charging ? `· заряд ${battery.input} кВт` : ''}
+              {battery.charge} %
+              {battery.stored_kj != null && ` · ${battery.stored_kj} кДж`}
             </ProgressBar>
+            <Box color={battery.fault ? 'bad' : undefined}>
+              {battery.fault
+                ? 'СМЕС недоступен'
+                : `Вход ${Math.round(battery.input)} Вт · выход ${Math.round(battery.output ?? 0)} Вт`}
+            </Box>
           </LabeledList.Item>
         ))}
       </LabeledList>
+    </Section>
+  );
+}
+
+function Circuits() {
+  const { data } = useBackend<Data>();
+  const systems = data.ship_systems;
+  if (!systems) {
+    return null;
+  }
+  const rows: readonly [string, SystemTelemetry][] = [
+    ['Регуляторы тяги', systems.engine],
+    ['Щиты', systems.shield],
+    [
+      'Заряд орудий',
+      {
+        ...systems.weapon,
+        status: systems.weapons.length
+          ? systems.weapon.status
+          : 'Орудия отсутствуют',
+      },
+    ],
+    ['Пассивный радар', systems.passive_radar],
+    ['Заряд сонара', systems.active_radar],
+    [
+      'Стелс',
+      {
+        status: stealthStatusLabel(systems.stealth),
+        watts: systems.stealth?.watts ?? null,
+        requested: systems.stealth?.requested ? systems.stealth.rated_watts : 0,
+      },
+    ],
+  ] as const;
+  return (
+    <Section title="Боевое питание">
+      <LabeledList>
+        <LabeledList.Item label="Остаток сети">
+          {systems.available == null ? (
+            'Распределитель недоступен'
+          ) : (
+            <span title="После обычной нагрузки">
+              {Math.round(systems.available)} Вт
+            </span>
+          )}
+        </LabeledList.Item>
+        {rows.map(([label, { watts, requested, effect, status }]) => {
+          const power =
+            watts == null
+              ? null
+              : `${Math.round(watts)}${requested ? ` / ${Math.round(requested)}` : ''} Вт`;
+          const detail = [status, effect != null ? `${effect} %` : null]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <LabeledList.Item key={label} label={label}>
+              {watts != null && requested != null && requested > 0 ? (
+                <ProgressBar
+                  value={watts / requested}
+                  ranges={{ good: [1, Infinity], average: [0, 1] }}
+                >
+                  {power}
+                </ProgressBar>
+              ) : (
+                power
+              )}
+              {detail && <Box fontSize={0.9}>{detail}</Box>}
+              {!power && !detail && 'Нет данных'}
+            </LabeledList.Item>
+          );
+        })}
+      </LabeledList>
+      {!!systems.nozzles.length && (
+        <Collapsible mt={1} title={`Сопла (${systems.nozzles.length})`}>
+          {systems.nozzles.map((nozzle, index) => (
+            <Box key={index}>
+              {index + 1}. {nozzle.name} · {nozzle.thrust} % · {nozzle.status}
+            </Box>
+          ))}
+        </Collapsible>
+      )}
+      {!!systems.weapons.length && (
+        <Collapsible title={`Орудия (${systems.weapons.length})`}>
+          {systems.weapons.map((weapon, index) => (
+            <Box key={index}>
+              {weapon.name} ·{' '}
+              {weapon.status === 'quiet'
+                ? 'Тихий режим'
+                : weaponStatusLabels[weapon.status]}
+            </Box>
+          ))}
+        </Collapsible>
+      )}
     </Section>
   );
 }
@@ -319,6 +464,7 @@ function Safety() {
         {data.coolant_heat !== undefined && (
           <LabeledList.Item label="Отвод тепла в контур">
             {data.coolant_heat} кВт
+            {data.coolant_status && <Box>{data.coolant_status}</Box>}
           </LabeledList.Item>
         )}
         <LabeledList.Item label="Радиация">

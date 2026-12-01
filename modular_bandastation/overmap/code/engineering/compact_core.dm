@@ -40,7 +40,8 @@
 	port_reach = 1
 	max_integrity = 250
 	nominal_power = OVERMAP_COMPACT_POWER
-	converter_supply = 2
+	overdrive_waste_heat = 30 KILO WATTS
+	electrical_rating = 80 KILO WATTS
 	thermal_capacity = 3000
 	working_heat = 32
 	circuit = /obj/item/circuitboard/machine/overmap_compact_core
@@ -53,6 +54,8 @@
 	var/plasma_moles = 0
 	/// Actual heat passed into the direct cooling loop during the last interval, in watts.
 	var/coolant_heat_watts = 0
+	/// Current reason for the last secondary heat transfer result.
+	var/coolant_status = "Контур ещё не проверен"
 
 /obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/compact/setDir(newdir)
 	. = ..()
@@ -117,8 +120,6 @@
 		return
 	fuel_flow = hydrogen / seconds_per_tick
 	output = fuel_flow / fuel_per_output
-	var/obj/structure/cable/cable = locate() in loc
-	cable?.add_avail(nominal_power * output * seconds_per_tick)
 	var/datum/gas_mixture/outlet = airs[2]
 	if(!parents[2] || !nodes[2] || outlet.return_pressure() >= OVERMAP_CORE_EXHAUST_PRESSURE)
 		update_parents()
@@ -144,7 +145,9 @@
 	coolant_heat_watts = 0
 	var/available_heat = (heat - working_heat - 10) * thermal_capacity
 	if(available_heat <= 0)
+		coolant_status = "Ядро ниже порога отвода тепла"
 		return
+	coolant_status = "Нет замкнутого контура"
 	for(var/side in list(turn(dir, 90), turn(dir, -90)))
 		for(var/obj/machinery/atmospherics/components/unary/heat_exchanger/exchanger in get_step(src, side))
 			var/datum/pipeline/loop = exchanger.parents[1]
@@ -153,12 +156,17 @@
 			var/datum/gas_mixture/coolant = exchanger.airs[1]
 			var/capacity = coolant.heat_capacity()
 			var/delta = T20C + heat - coolant.temperature
-			if(capacity <= 0 || delta <= 0)
+			if(capacity <= 0)
+				coolant_status = "Нет теплоносителя"
+				continue
+			if(delta <= 0)
+				coolant_status = "Теплоноситель перегрет"
 				continue
 			var/transfer = min(available_heat, OVERMAP_COMPACT_COOLANT_POWER * seconds_per_tick, CALCULATE_CONDUCTION_ENERGY(delta, thermal_capacity, capacity))
 			heat -= transfer / thermal_capacity
 			coolant.temperature += transfer / capacity
 			coolant_heat_watts = transfer / seconds_per_tick
+			coolant_status = "Отводит тепло"
 			exchanger.update_parents()
 			return
 
@@ -177,6 +185,7 @@
 /obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/compact/ui_data(mob/user)
 	. = ..()
 	.["coolant_heat"] = round(coolant_heat_watts / (1 KILO WATTS), 0.01)
+	.["coolant_status"] = coolant_status
 	.["injection_max"] = OVERMAP_COMPACT_HYDROGEN_RATE * OVERMAP_COMPACT_OVERDRIVE_OUTPUT * OVERMAP_COMPACT_OVERDRIVE_FUEL
 	.["fuel_label"] = "Впрыск водорода"
 	.["exhaust_label"] = "Магистраль плазмы"

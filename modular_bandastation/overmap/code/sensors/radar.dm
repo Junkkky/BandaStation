@@ -8,6 +8,8 @@
 	var/next_scan = 0
 	/// Crew request, retained while the radar is temporarily unable to emit.
 	var/active_radar_enabled = FALSE
+	/// Quiet loop at the powered transmitter, shared by all its consoles.
+	var/datum/sound_token/active_radar_sound
 
 /datum/overmap/observer/proc/radar_online()
 	return navigation.radar_online()
@@ -30,6 +32,25 @@
 /// A powered console supplies the transmitter on installations without a tactical distributor.
 /datum/overmap/navigation/proc/radar_power_source()
 	return null
+
+/// Announce one batch of newly detected chart marks from the powered console.
+/datum/overmap/observer/proc/announce_new_radar_contacts(count)
+	if(count > 0)
+		var/obj/machinery/console = radar_power_source()
+		console?.overmap_local_announcement("Новых отметок на радаре: [count].")
+
+/// Console speech travels locally as runechat and TTS220 without a chat log copy.
+/obj/machinery/proc/overmap_local_announcement(message)
+	var/list/listeners = list()
+	var/static/list/voice_spans = list(SPAN_ROBOT)
+	for(var/mob/living/listener in get_hearers_in_view(7, src))
+		if(!listener.client || IS_UNCONSCIOUS_AND_ALIVE(listener))
+			continue
+		listeners += listener
+		if(!listener.is_blind() && runechat_prefs_check(listener))
+			listener.create_chat_message(src, raw_message = message, spans = voice_spans)
+	if(length(listeners))
+		cast_tts(listeners, message, check_deafness = TRUE)
 
 /// Fraction of rated transmitter power, optionally paying for a pulse from the local APC.
 /datum/overmap/observer/proc/radar_active_fraction(pay = FALSE)
@@ -67,7 +88,19 @@
 	if(!can_toggle_active_radar())
 		return FALSE
 	active_radar_enabled = !active_radar_enabled
+	update_active_radar_sound()
 	return TRUE
+
+/** Match the background loop to the available transmitter, including time between pulses. */
+/datum/overmap/observer/proc/update_active_radar_sound()
+	var/obj/machinery/transmitter
+	if(active_radar_enabled && radar_can_emit() && radar_active_fraction() >= OVERMAP_RADAR_MIN_ACTIVE_POWER)
+		transmitter = radar_power_source()
+	if(!QDELETED(active_radar_sound) && active_radar_sound.source == transmitter)
+		return
+	QDEL_NULL(active_radar_sound)
+	if(transmitter)
+		active_radar_sound = new(transmitter, 'modular_bandastation/overmap/sound/active_radar_loop.wav', _range = 4, _volume = 12, _repeating = TRUE)
 
 /datum/overmap/observer/proc/radar_data()
 	var/online = radar_online()
@@ -147,10 +180,12 @@
 	return visible
 
 /datum/overmap/navigation/space
-	/// One combat track shared by the helm and all fire control consoles.
+	/// Contact ID selected by navigation for radar tracking.
 	var/radar_lock_id
 	/// Retained indication until a replacement target is acquired or the crew acknowledges it.
 	var/radar_target_lost = FALSE
+	/// Last permitted fix of the selected contact, retained after the live track ends.
+	var/list/radar_target_sample
 
 /datum/overmap/navigation/space/passive_radar_range()
 	if(!vessel?.combat_power_managed)
@@ -211,11 +246,8 @@
 		var/list/record = observer.radar_track(id)
 		if(!record)
 			return FALSE
-		var/list/own_identity = transponder_identity()
-		var/list/identity = record["identity"]
-		if(own_identity && identity && own_identity["faction"] == identity["faction"])
-			return FALSE
 		radar_lock_id = id
+		radar_target_sample = record
 		radar_target_lost = FALSE
 		return TRUE
 	return FALSE
@@ -224,28 +256,38 @@
 	var/had_lock = !!radar_lock_id || radar_target_lost
 	radar_target_lost = lost && !!radar_lock_id
 	radar_lock_id = null
+	if(!radar_target_lost)
+		radar_target_sample = null
 	return had_lock
 
 /datum/overmap/navigation/space/proc/update_radar_lock()
-	if(radar_lock_id && !observer.radar_track(radar_lock_id))
+	if(!radar_lock_id)
+		return
+	var/list/record = observer.radar_track(radar_lock_id)
+	if(record)
+		radar_target_sample = record
+	else
 		clear_radar_lock(lost = TRUE)
 
 /datum/overmap/navigation/space/proc/radar_lock_data()
-	if(!radar_lock_id)
-		return null
-	var/list/record = observer.radar_track(radar_lock_id)
+	update_radar_lock()
+	return radar_lock_id ? radar_target_data(radar_target_sample) : null
+
+/// Serialize only data from the permitted sensor fix.
+/datum/overmap/navigation/space/proc/radar_target_data(list/record)
 	if(!record)
 		return null
 	return list(
 		"id" = record["id"], "x" = record["x"], "y" = record["y"],
 		"vx" = record["vx"], "vy" = record["vy"],
-		"identity" = record["identity"],
-		"mode" = record["mode"], "trackable" = TRUE,
+		"identity" = record["identity"], "heading" = record["heading"],
+		"mode" = record["mode"], "trackable" = !!radar_lock_id,
 		"age" = (world.time - record["seen"]) / (1 SECONDS),
 	)
 
 /datum/overmap/navigation/space/proc/reset_radar_sector()
 	clear_radar_lock(lost = TRUE)
+	radar_target_sample = null
 	observer.radar_emissions.Cut()
 	invalidate_console_snapshot()
 

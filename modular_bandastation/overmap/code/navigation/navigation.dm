@@ -118,6 +118,7 @@
 			stop("Дрейф погашен")
 		process_encounters()
 	refresh_engine_audio(seconds_per_tick)
+	observer.update_active_radar_sound()
 	if(!preparing && !relocating && world.time >= observer.next_listen)
 		listen()
 
@@ -128,11 +129,12 @@
 	signature.sample(src)
 	if(radar_online())
 		var/reach = passive_radar_range()
-		observer.observe_ships(reach, passive = TRUE)
-		observer.observe_radar_sites(reach)
-		observe_biosignatures(reach / 2, "passive")
+		var/found = observer.observe_ships(reach, passive = TRUE)
+		found += observer.observe_radar_sites(reach)
+		found += observe_biosignatures(reach / 2, "passive")
+		observer.announce_new_radar_contacts(found)
 		if(observer.active_radar_enabled)
-			scan_sector(automatic = TRUE)
+			scan_sector()
 	observer.prune_radar_contacts()
 	update_radar_lock()
 	observer.prune_radar_emissions()
@@ -149,9 +151,9 @@
 /datum/overmap/navigation/space/proc/thrust_ratio()
 	return vessel.delivered_engine_power() / max(1, vessel.hull_mass)
 
-/** Top speed from the delivered thrust ratio; it grows with its square root and is capped. */
+/** Top speed grows with the square root of the delivered thrust ratio. */
 /datum/overmap/navigation/space/proc/max_speed()
-	return min(OVERMAP_SPACE_MAX_SPEED, OVERMAP_SPACE_REFERENCE_SPEED * sqrt(thrust_ratio() / OVERMAP_SPACE_REFERENCE_THRUST))
+	return OVERMAP_SPACE_REFERENCE_SPEED * sqrt(thrust_ratio() / OVERMAP_SPACE_REFERENCE_THRUST)
 
 /datum/overmap/navigation/space/turn_rate()
 	return OVERMAP_NAV_TURN_RATE * clamp(sqrt(OVERMAP_SPACE_REFERENCE_MASS / max(1, vessel.hull_mass)), 0.5, 2)

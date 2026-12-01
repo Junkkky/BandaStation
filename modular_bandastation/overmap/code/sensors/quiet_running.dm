@@ -63,6 +63,7 @@
 		deadline = world.time + OVERMAP_QUIET_ENTRY_TIME
 		navigation.throttle = clamp(navigation.throttle, -OVERMAP_QUIET_THROTTLE, OVERMAP_QUIET_THROTTLE)
 		navigation.observer.active_radar_enabled = FALSE
+		navigation.observer.update_active_radar_sound()
 		var/obj/machinery/atmospherics/components/binary/overmap_fusion_core/core = vessel.fusion_core?.resolve()
 		if(core?.overdrive)
 			core.toggle_overdrive()

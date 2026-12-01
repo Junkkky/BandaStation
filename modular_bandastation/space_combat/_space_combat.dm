@@ -24,7 +24,10 @@
 #define OVERMAP_AUTOCANNON_CAPACITY (3 * OVERMAP_AUTOCANNON_SHOT_ENERGY)
 
 /// Power required for a fully open set of drive regulators.
-#define OVERMAP_COMBAT_ENGINE_POWER (25 KILO WATTS)
+/// Electrical cost per unit of thrust, including the eight two-unit drives on Argos.
+#define OVERMAP_COMBAT_ENGINE_UNIT_POWER (2.5 KILO WATTS)
+/// Idle power for regulator electronics and thrust readiness.
+#define OVERMAP_COMBAT_ENGINE_IDLE_LOAD 0.15
 #define OVERMAP_SHIP_SHIELD_HOLD_POWER (5 KILO WATTS)
 #define OVERMAP_SHIP_SHIELD_CAPACITY (2000 KILO JOULES)
 #define OVERMAP_SHIP_SHIELD_START_CHARGE (500 KILO JOULES)

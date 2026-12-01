@@ -15,7 +15,7 @@
 	/// Northing used as the start of the next swept encounter check.
 	var/encounter_y = 0
 	/// Baseline passive detection reach in virtual sector units.
-	var/sensor_range = 600
+	var/sensor_range = 400
 	/// Current crew-facing navigation hazard status.
 	var/encounter_status = "Маршрут свободен"
 	/// Sensor noise from 0 to 1 the crew sees on the chart.
@@ -60,7 +60,7 @@
 	if(docked || ship_docking || relocating || preparing)
 		clear_encounters()
 		return
-	sensor_range = 600
+	sensor_range = initial(sensor_range)
 	interference = 0
 	encounter_status = "Маршрут свободен"
 	for(var/datum/overmap/zone/zone as anything in zones)
@@ -72,7 +72,7 @@
 			continue
 		encounter_status = zone.name
 		if(zone.kind == "nebula")
-			sensor_range = 180
+			sensor_range = round(initial(sensor_range) * 0.3)
 			continue
 		if(zone.kind == "corona")
 			solar_heat(zone)
@@ -135,7 +135,7 @@
 	set_solar_glow(0)
 	encounter_x = motion.sector_x
 	encounter_y = motion.sector_y
-	sensor_range = 600
+	sensor_range = initial(sensor_range)
 	interference = 0
 	encounter_status = "Маршрут свободен"
 
@@ -150,7 +150,7 @@
 	// the light floods in long before the heat bites: blinding at a third of the way in
 	set_solar_glow(min(255, round(255 * heat * 3, 15)))
 	interference = max(interference, heat)
-	sensor_range = min(sensor_range, round(600 * (1 - 0.6 * heat)))
+	sensor_range = min(sensor_range, round(initial(sensor_range) * (1 - 0.6 * heat)))
 	encounter_status = "[corona.name]: перегрев корпуса"
 	if(isnull(zone_timers[corona]))
 		zone_timers[corona] = world.time + OVERMAP_STAR_HEAT_INTERVAL

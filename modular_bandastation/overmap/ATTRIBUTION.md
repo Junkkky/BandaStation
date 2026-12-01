@@ -175,6 +175,11 @@ CC BY-SA 3.0.
 
 ## Звуки корабля
 
+### Активный радар
+
+`sound/active_radar_loop.wav` — «sci-fi heavy scan» от pyth0n11, CC0 1.0.
+Исходная монофоническая запись PCM16 используется как тихая петля на станционном и корабельном передатчиках. [Freesound 706448](https://freesound.org/people/pyth0n11/sounds/706448/)
+
 ### Кнопки навигационной консоли
 
 `sound/navigation_button.wav` — собственный звук Junkky__ (Junkkky), предоставленный

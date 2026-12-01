@@ -1,9 +1,11 @@
 #define OVERMAP_PLASMA_FLOW 2.6
 #define OVERMAP_PLASMA_TEMPERATURE 600
 #define OVERMAP_PLASMA_HEATER_POWER (170 KILO WATTS)
-#define OVERMAP_PLASMA_TURBINE_POWER (300 KILO WATTS)
-/// One quarter of the intake powers the turbine, the rest feeds the nozzles.
-#define OVERMAP_PLASMA_FUEL_RATE (OVERMAP_PLASMA_FLOW / 0.75)
+/// Patrol's two large and four small nozzles require twelve small nozzles' worth of propellant.
+#define OVERMAP_PLASMA_TURBINE_EXHAUST (4 * OVERMAP_PLASMA_FLOW)
+/// Plasma burnt to drive the rotor, in addition to what passes through to the nozzles.
+#define OVERMAP_PLASMA_TURBINE_BURN (OVERMAP_PLASMA_FLOW / 3)
+#define OVERMAP_PLASMA_FUEL_RATE (OVERMAP_PLASMA_TURBINE_EXHAUST + OVERMAP_PLASMA_TURBINE_BURN)
 /// Casing heat input after the block is comfortably above the minimum operating temperature.
 #define OVERMAP_PLASMA_HOLD_POWER (8 KILO WATTS)
 /// Extra casing heat at startup so a cold chamber cannot prevent ignition.
@@ -32,15 +34,14 @@
 	nominal_power = OVERMAP_PLASMA_HEATER_POWER
 	propellant_gas = /datum/gas/plasma
 	propellant_temperature = OVERMAP_PLASMA_TEMPERATURE
-	converter_flow = OVERMAP_PLASMA_FLOW / 3
-	converter_supply = 3
+	converter_flow_per_thrust = OVERMAP_PLASMA_FLOW / 6
 	thermal_capacity = 3000
 	passive_heat_loss = 0.05
 	working_heat = 30
 	warning_heat = 75
 	trip_heat = 120
 	damage_heat = 140
-	meltdown_grace = 0
+	overdrive_waste_heat = 18 KILO WATTS
 	soundloop_type = /datum/looping_sound/overmap_fusion/plasma
 	overdrive_sound_type = /datum/looping_sound/overmap_fusion/overdrive/plasma
 	/// A breached casing leaks actual pipeline gas until repaired by rebuilding or isolated by valves.
@@ -59,7 +60,6 @@
 	is_electric = FALSE
 	side_ports = TRUE
 	port_reach = 1
-	nominal_power = OVERMAP_PLASMA_TURBINE_POWER
 	injection_limit = OVERMAP_PLASMA_FUEL_RATE * OVERMAP_PLASMA_BOOST_FLOW
 
 /obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/set_init_directions()
@@ -92,25 +92,33 @@
 /obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/update_icon_nopipes()
 	icon_state = "core_rotor"
 
-/** Assemble the native turbine's three existing sprites without separate invisible machinery. */
-/obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/update_overlays()
+/** Keep the casing outside of the running overlays, even when the rotor is idle. */
+/obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/update_icon()
 	. = ..()
-	. += casing_overlays()
-
-/** The compressor, outlet turbine and their indicators around the rotor. */
-/obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/proc/casing_overlays()
-	. = list()
+	if(bound_width <= ICON_SIZE_X && bound_height <= ICON_SIZE_Y)
+		return
 	var/list/offset = dir2offset(dir)
 	for(var/side in list(-1, 1))
 		var/mutable_appearance/casing = mutable_appearance(icon, side < 0 ? "inlet_compressor" : "turbine_outlet")
 		casing.dir = dir
 		casing.pixel_x = side * offset[1] * ICON_SIZE_X
 		casing.pixel_y = side * offset[2] * ICON_SIZE_Y
-		. += casing
+		underlays += casing
+
+/** Assemble the indicator and maintenance overlays for the turbine. */
+/obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/update_overlays()
+	. = ..()
+	. += casing_overlays()
+
+/** Indicators on the compressor and outlet casing around the rotor. */
+/obj/machinery/atmospherics/components/binary/overmap_fusion_core/plasma/proc/casing_overlays()
+	. = list()
+	var/list/offset = dir2offset(dir)
+	for(var/side in list(-1, 1))
 		var/mutable_appearance/indicator = mutable_appearance(icon, "[side < 0 ? "inlet" : "outlet"]_[output > 0 ? "on" : "off"]")
 		indicator.dir = dir
-		indicator.pixel_x = casing.pixel_x
-		indicator.pixel_y = casing.pixel_y
+		indicator.pixel_x = side * offset[1] * ICON_SIZE_X
+		indicator.pixel_y = side * offset[2] * ICON_SIZE_Y
 		. += indicator
 	if(output > 0)
 		var/mutable_appearance/rotor = mutable_appearance(icon, "core_on")
@@ -213,16 +221,14 @@
 	var/datum/gas_mixture/outlet = airs[2]
 	var/flow = min(injection_limit, OVERMAP_PLASMA_FUEL_RATE * target / 100 * (overdrive ? OVERMAP_PLASMA_BOOST_FLOW : 1))
 	var/venting = parents[2] && nodes[2] && outlet.return_pressure() < OVERMAP_CORE_EXHAUST_PRESSURE
-	var/burn_rate = flow * 0.25
+	var/burn_rate = flow * OVERMAP_PLASMA_TURBINE_BURN / OVERMAP_PLASMA_FUEL_RATE
 	var/datum/gas_mixture/parcel = flow > 0 ? inlet.remove_specific(/datum/gas/plasma, (venting ? flow : burn_rate) * seconds_per_tick) : null
 	if(!parcel)
 		return
 	fuel_flow = parcel.moles[/datum/gas/plasma] / seconds_per_tick
-	output = fuel_flow / (venting ? OVERMAP_PLASMA_FUEL_RATE : OVERMAP_PLASMA_FUEL_RATE * 0.25)
-	var/obj/structure/cable/cable = locate() in loc
-	cable?.add_avail(nominal_power * output * seconds_per_tick)
+	output = fuel_flow / (venting ? OVERMAP_PLASMA_FUEL_RATE : OVERMAP_PLASMA_TURBINE_BURN)
 	if(venting)
-		parcel.adjust_gas(/datum/gas/plasma, -fuel_flow * 0.25 * seconds_per_tick)
+		parcel.adjust_gas(/datum/gas/plasma, -output * OVERMAP_PLASMA_TURBINE_BURN * seconds_per_tick)
 		parcel.temperature = max(parcel.temperature, OVERMAP_PLASMA_TEMPERATURE)
 		outlet.merge(parcel)
 	qdel(parcel)
@@ -329,7 +335,8 @@
 #undef OVERMAP_PLASMA_FLOW
 #undef OVERMAP_PLASMA_TEMPERATURE
 #undef OVERMAP_PLASMA_HEATER_POWER
-#undef OVERMAP_PLASMA_TURBINE_POWER
+#undef OVERMAP_PLASMA_TURBINE_EXHAUST
+#undef OVERMAP_PLASMA_TURBINE_BURN
 #undef OVERMAP_PLASMA_FUEL_RATE
 #undef OVERMAP_PLASMA_HOLD_POWER
 #undef OVERMAP_PLASMA_WARMUP_POWER

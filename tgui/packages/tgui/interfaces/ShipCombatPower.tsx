@@ -4,6 +4,7 @@ import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
 import { Window } from '../layouts';
+import { type StealthTelemetry, stealthStatusLabel } from './SpaceNavigation/types';
 
 const circuits = [
   { id: 'shields', name: 'Щиты', icon: 'shield-alt' },
@@ -33,6 +34,9 @@ type Telemetry = {
   available_watts: number;
   max_watts: number;
   thrust_limit: number;
+  engine_watts: number;
+  engine_requested_watts: number;
+  engine_rated_watts: number;
   shield_present: BooleanLike;
   shield_working: BooleanLike;
   shield_enabled: BooleanLike;
@@ -43,24 +47,7 @@ type Telemetry = {
   shield_recovery: number;
   gun_charge: number;
   gun_capacity: number;
-  stealth?: {
-    status:
-      | 'ready'
-      | 'starting'
-      | 'masked'
-      | 'thrust'
-      | 'overdrive'
-      | 'shields'
-      | 'recovering'
-      | 'cooldown'
-      | 'core'
-      | 'unpowered'
-      | 'broken';
-    requested: BooleanLike;
-    seconds: number;
-    watts: number;
-    rated_watts: number;
-  } | null;
+  stealth?: StealthTelemetry;
 };
 
 export function ShipCombatPower() {
@@ -258,7 +245,12 @@ function CombatPower({ data }: { data: Telemetry }) {
             </div>
             <div className="ShipCombatPower__readout">
               <div className="ShipCombatPower__thrust">
-                <span>Лимит тяги</span>
+                <span
+                  title={`При полной тяге требуется ${kilo(data.engine_rated_watts, 'кВт')}`}
+                >
+                  Тяга от шины · {kilo(data.engine_watts, 'кВт')} /{' '}
+                  {kilo(data.engine_requested_watts, 'кВт')}
+                </span>
                 <strong>{data.thrust_limit}%</strong>
               </div>
               <ProgressBar
@@ -294,23 +286,6 @@ function compensateShares(shares: Shares, circuit: Circuit, value: number) {
 
 function StealthControl({ stealth }: { stealth: Telemetry['stealth'] }) {
   const { act } = useBackend();
-  const seconds = Math.ceil(stealth?.seconds ?? 0);
-  const status = stealth
-    ? {
-        ready: 'Готова',
-        starting: `Активация · ${seconds} с`,
-        masked: 'Поле эффективно',
-        thrust: 'Поле нарушено · тяга',
-        overdrive: 'Поле нарушено · форсаж',
-        shields: 'Поле нарушено · щиты',
-        recovering: `Восстановление поля · ${seconds} с`,
-        cooldown: `Перезарядка · ${seconds} с`,
-        core: 'Ядро не готово',
-        unpowered: 'Нет питания',
-        broken: 'Неисправна',
-      }[stealth.status]
-    : 'Модуль отсутствует';
-
   return (
     <section
       className="SpaceNavigation__contacts"
@@ -318,7 +293,9 @@ function StealthControl({ stealth }: { stealth: Telemetry['stealth'] }) {
     >
       <div className="SpaceNavigation__screen-label">
         <span>МАСКИРОВКА</span>
-        <span data-raised={stealth?.status === 'masked'}>{status}</span>
+        <span data-raised={stealth?.status === 'masked'}>
+          {stealthStatusLabel(stealth)}
+        </span>
       </div>
       {stealth && (
         <div className="ShipCombatPower__readout">

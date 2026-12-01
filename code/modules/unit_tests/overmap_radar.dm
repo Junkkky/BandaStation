@@ -72,6 +72,24 @@
 /datum/unit_test/overmap_standard_dock/radar
 	standalone_fixture_berth = TRUE
 
+/// The field must stop intercepting hits when damaged and work again on a replacement.
+/datum/unit_test/overmap_standard_dock/shield_replacement/Run()
+	var/turf/install_tile = get_turf(ship)
+	var/obj/machinery/overmap_ship_shield/shield = allocate(/obj/machinery/overmap_ship_shield, install_tile)
+	shield.set_machine_stat(shield.machine_stat & ~NOPOWER)
+	shield.receive_power(shield.power_demand(ship, 1), 1)
+	TEST_ASSERT(shield.raised, "The installed generator must project a powered field")
+	shield.take_damage(shield.max_integrity * 0.6, sound_effect = FALSE)
+	TEST_ASSERT(shield.machine_stat & BROKEN, "A damaged generator must fail before destruction")
+	TEST_ASSERT(!shield.raised && !shield.power_demand(ship, 1), "A broken shield must drop the field and stop requesting power")
+	qdel(shield)
+	TEST_ASSERT(!ship.combat_shield_ref, "Removing the old generator must free the equipment slot")
+	var/obj/machinery/overmap_ship_shield/replacement = allocate(/obj/machinery/overmap_ship_shield, install_tile)
+	replacement.set_machine_stat(replacement.machine_stat & ~NOPOWER)
+	replacement.receive_power(replacement.power_demand(ship, 1), 1)
+	TEST_ASSERT(replacement.raised, "The replacement must attach and project a field")
+
+
 /datum/unit_test/overmap_standard_dock/radar/Run()
 	var/datum/overmap/sector/space/test_sector = allocate(__IMPLIED_TYPE__)
 	test_sector.id = "unit_test_station_radar"
@@ -113,6 +131,12 @@
 	target.test_visibility = OVERMAP_RADAR_VISUAL_ONLY
 	navigation.listen()
 	TEST_ASSERT(!navigation.radar_lock_id && navigation.radar_target_lost, "Ordinary masking must cut the lock outside passive range")
+	target.sector.place_ship(target, target.motion.sector_x + 10, target.motion.sector_y, target.motion.heading)
+	var/list/navigation_chart = navigation.navigation_chart_data()
+	var/list/last_fix = navigation_chart["target_last_known"]
+	TEST_ASSERT(!navigation_chart["target_lock"] && last_fix, "Navigation must retain only the last fix after masking")
+	TEST_ASSERT_EQUAL(last_fix["x"], contact["x"], "The retained fix must not follow the masked ship")
+	TEST_ASSERT(!last_fix["trackable"], "A retained fix must be marked stale")
 	TEST_ASSERT(!navigation.observer.radar_sees(target, reach * 2, FALSE), "The active pulse must not defeat masking")
 	target.sector.place_ship(target, navigation.motion.sector_x + 150, target.motion.sector_y, target.motion.heading)
 	navigation.listen()
@@ -124,6 +148,8 @@
 	TEST_ASSERT(!navigation.radar_lock_id, "A masked hull one unit beyond visual range must break the passive lock")
 
 	target.test_visibility = OVERMAP_RADAR_HIDDEN
+	test_sector.purge_sensor_traces("private-shuttle-key", target)
+	TEST_ASSERT(!navigation.radar_target_sample, "Administrative hiding must also purge the last selected fix")
 	navigation.listen()
 	TEST_ASSERT(!length(navigation.observer.ship_echo_data()), "Admin masking cannot yield a current or historic radar marker")
 	target.observer.emit_radar_pulse()
@@ -185,18 +211,18 @@
 	target.test_visibility = OVERMAP_RADAR_VISUAL_ONLY
 	TEST_ASSERT(!station_radar.radar_sees(target, station_radar.passive_radar_range(), TRUE), "Station range must respect stealth")
 	target.test_visibility = OVERMAP_RADAR_VISIBLE
-	target.sector.place_ship(target, station_radar.position_x() + 1800, target.motion.sector_y, target.motion.heading)
+	target.sector.place_ship(target, station_radar.position_x() + (station_radar.passive_radar_range() + station_radar.active_radar_range()) / 2, target.motion.sector_y, target.motion.heading)
 	TEST_ASSERT(station_radar.toggle_active_radar(), "The station must enable automatic scanning")
 	station_radar.next_listen = world.time
 	TEST_ASSERT(station_radar.sample(), "The shared station cycle should send an active pulse")
 	TEST_ASSERT_EQUAL(station_radar.ship_observations["private-shuttle-key"]["x"], target.motion.sector_x, "The active station pulse must find contacts outside passive reach")
 	TEST_ASSERT(!station_radar.sample(active = TRUE), "The station pulse needs to recharge")
-	target.sector.place_ship(target, station_radar.position_x() + 2300, target.motion.sector_y, target.motion.heading)
+	target.sector.place_ship(target, station_radar.position_x() + station_radar.active_radar_range() + 1, target.motion.sector_y, target.motion.heading)
 	TEST_ASSERT(!station_radar.radar_sees(target, station_radar.active_radar_range(), FALSE), "The station must leave contacts outside its active radius undetected")
 	var/datum/overmap/navigation/space/radar_test_target/unknown = allocate(__IMPLIED_TYPE__)
 	TEST_ASSERT(test_sector.register("unknown-hull", unknown), "The unknown ship should join the same sector")
 	unknown.test_transponder = FALSE
-	unknown.sector.place_ship(unknown, station_radar.position_x() + 1100, station_radar.position_y(), unknown.motion.heading)
+	unknown.sector.place_ship(unknown, station_radar.position_x() + station_radar.passive_radar_range() * 0.75, station_radar.position_y(), unknown.motion.heading)
 	station_radar.next_listen = world.time
 	station_radar.sample()
 	var/list/station_data = station_radar.chart_data()
@@ -334,12 +360,12 @@
 	TEST_ASSERT(bridge_window.status == UI_INTERACTIVE && weapon_window.status == UI_INTERACTIVE, "Both chart windows must accept the operator's commands.")
 	TEST_ASSERT(navigation.radar_online(), "The actual helm must supply the shared receiver")
 	var/target_id = host_ship.shuttle_id
-	host_navigation.sector.place_ship(host_navigation, navigation.motion.sector_x + 375, navigation.motion.sector_y, host_navigation.motion.heading)
+	host_navigation.sector.place_ship(host_navigation, navigation.motion.sector_x + 245, navigation.motion.sector_y, host_navigation.motion.heading)
 	host_ship.ship_class = "small"
 	host_ship.measure_hull()
 	host_navigation.listen()
 	navigation.listen()
-	TEST_ASSERT_NULL(navigation.observer.ship_observations[target_id], "A cold small hull must fall outside passive range at 375 units")
+	TEST_ASSERT_NULL(navigation.observer.ship_observations[target_id], "A cold small hull must fall outside passive range at 245 units")
 
 	host_ship.ship_class = "medium"
 	host_navigation.listen()
@@ -376,34 +402,31 @@
 	TEST_ASSERT(navigation.observer.ship_sensor_observation(target_id) && host_navigation.kinetic_exposed(), "The nearby free hull must retain a historical sensor fix")
 	TEST_ASSERT(!drop_console.launch_pod(navigation, pod, visual_return["id"], "bow", operator), "A historical contact in launch range must not guide a capsule")
 
-	host_navigation.sector.place_ship(host_navigation, navigation.motion.sector_x + 410, host_navigation.motion.sector_y, host_navigation.motion.heading)
-	TEST_ASSERT(navigation.scan_sector(), "The actual active scan must sample the cold hull beyond passive reach")
+	host_navigation.sector.place_ship(host_navigation, navigation.motion.sector_x + 310, host_navigation.motion.sector_y, host_navigation.motion.heading)
+	TEST_ASSERT(navigation.scan_sector(), "The actual active scan must sample the cold hull beyond its passive signature reach")
 	var/list/sample = navigation.observer.ship_observations[target_id]
 	TEST_ASSERT(sample && sample["mode"] == "active" && !sample["identity"] && !sample["outline"], "A distant hull without a transponder reply must remain anonymous")
-	host_navigation.sector.place_ship(host_navigation, host_navigation.motion.sector_x + navigation.active_radar_range(), host_navigation.motion.sector_y, host_navigation.motion.heading)
+	host_navigation.sector.place_ship(host_navigation, host_navigation.motion.sector_x + 40, host_navigation.motion.sector_y, host_navigation.motion.heading)
+	TEST_ASSERT(helm.ui_act("radar_lock", list("value" = sample["id"]), bridge_window, bridge_window.state), "The bridge must be able to lock the sampled contact.")
+	TEST_ASSERT(!gunnery.ui_act("radar_lock", list("id" = sample["id"]), weapon_window, weapon_window.state), "Fire control must reject radar tracking commands.")
 	var/list/helm_data = helm.ui_data(operator)
 	var/list/gunnery_data = gunnery.ui_data(operator)
+	TEST_ASSERT(helm_data["target_lock"] && !("target_lock" in gunnery_data) && !("target_last_known" in gunnery_data) && !("target_lost" in gunnery_data), "Only navigation should receive tracking data")
 	var/list/helm_return = helm_data["ship_contacts"][1]
 	var/list/gunnery_return = gunnery_data["ship_contacts"][1]
 	TEST_ASSERT(helm_return["id"] == gunnery_return["id"] && helm_return["x"] == sample["x"] && gunnery_return["x"] == sample["x"], "Both consoles must present the same sampled position")
-	TEST_ASSERT(gunnery_return["trackable"], "An active fix must remain usable until it expires")
-	TEST_ASSERT(gunnery.ui_act("radar_lock", list("id" = sample["id"]), weapon_window, weapon_window.state), "The weapons console must lock the sampled anonymous contact.")
-	helm_data = helm.ui_data(operator)
-	gunnery_data = gunnery.ui_data(operator)
-	var/list/solution = gunnery_data["target_lock"]
-	TEST_ASSERT(solution && solution["id"] == sample["id"] && solution["x"] == sample["x"] && solution["x"] != host_navigation.motion.sector_x, "The lock must publish the sampled position of a moving hull.")
-	TEST_ASSERT_EQUAL(json_encode(helm_data["target_lock"]), json_encode(solution), "The bridge must receive the same complete lock as fire control.")
-	TEST_ASSERT(helm.ui_act("radar_unlock", list(), bridge_window, bridge_window.state), "The bridge must be able to release the shared lock.")
-	gunnery_data = gunnery.ui_data(operator)
-	TEST_ASSERT_NULL(gunnery_data["target_lock"], "Fire control must see a release from the bridge.")
-	TEST_ASSERT(helm.ui_act("radar_lock", list("value" = sample["id"]), bridge_window, bridge_window.state), "The bridge must be able to reacquire the return.")
+	TEST_ASSERT(gunnery_return["trackable"], "An active fix within the receiver's hard limit must remain usable until it expires")
+	var/in_range_x = host_navigation.motion.sector_x
+	host_navigation.sector.place_ship(host_navigation, navigation.motion.sector_x + navigation.active_radar_range() + 1, host_navigation.motion.sector_y, host_navigation.motion.heading)
+	TEST_ASSERT(!navigation.observer.radar_track(target_id), "Crossing the receiver's hard limit must invalidate the live track")
+	host_navigation.sector.place_ship(host_navigation, in_range_x, host_navigation.motion.sector_y, host_navigation.motion.heading)
 	sample["seen"] = world.time - 9 SECONDS
-	TEST_ASSERT_NULL(navigation.radar_lock_data(), "An expired lock must withdraw its firing coordinates before the next instrument update.")
-	TEST_ASSERT(!gunnery.ui_act("radar_lock", list("id" = sample["id"]), weapon_window, weapon_window.state), "A stale contact number from the weapons window must be rejected.")
+	TEST_ASSERT_NULL(navigation.radar_lock_data(), "An expired lock must withdraw its live coordinates before the next instrument update.")
+	TEST_ASSERT(!helm.ui_act("radar_lock", list("value" = sample["id"]), bridge_window, bridge_window.state), "The bridge must reject an expired contact number.")
 	navigation.listen()
 	helm_data = helm.ui_data(operator)
 	gunnery_data = gunnery.ui_data(operator)
-	TEST_ASSERT(!helm_data["target_lock"] && !gunnery_data["target_lock"] && helm_data["target_lost"] && gunnery_data["target_lost"], "Both consoles must withdraw the expired solution and report its loss.")
+	TEST_ASSERT(!helm_data["target_lock"] && helm_data["target_lost"] && helm_data["target_last_known"] && !("target_lost" in gunnery_data), "Only the bridge must publish that the fix is now historical.")
 	gunnery_return = gunnery_data["ship_contacts"][1]
 	TEST_ASSERT(!gunnery_return["trackable"] && gunnery_return["x"] == sample["x"], "Only the historical position may survive loss of the fix")
 
@@ -444,7 +467,7 @@
 
 	// Scenario 38: a cold quiet hull with engines off vanishes among asteroids.
 	navigation.sector.place_ship(navigation, 0, 0, navigation.motion.heading)
-	host_navigation.sector.place_ship(host_navigation, 400, 0, host_navigation.motion.heading)
+	host_navigation.sector.place_ship(host_navigation, 200, 0, host_navigation.motion.heading)
 	host_navigation.quiet_running.phase = "quiet"
 	host_ship.engines_running = FALSE
 	host_navigation.signature.radar_thermal_return = 0
@@ -455,11 +478,11 @@
 
 	// Scenario 38: an ordinary (non-quiet) hull stays on radar in the same field.
 	host_navigation.quiet_running.phase = null
-	host_navigation.sector.place_ship(host_navigation, 400, host_navigation.motion.sector_y, host_navigation.motion.heading)
+	host_navigation.sector.place_ship(host_navigation, 200, host_navigation.motion.sector_y, host_navigation.motion.heading)
 	TEST_ASSERT(navigation.observer.radar_sees(host_navigation, reach, TRUE), "An ordinary hull in an asteroid field must stay on radar")
 
 	// Scenario 37: in open space a cold quiet hull reads as an unknown object.
-	host_navigation.sector.place_ship(host_navigation, 0, -300, host_navigation.motion.heading)
+	host_navigation.sector.place_ship(host_navigation, 0, -200, host_navigation.motion.heading)
 	host_navigation.quiet_running.phase = "quiet"
 	host_ship.engines_running = FALSE
 	host_navigation.signature.radar_thermal_return = 0

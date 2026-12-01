@@ -35,10 +35,14 @@ function bearing(data: NavigationData, x: number, y: number) {
 export function Scanner({ data, focusedContact }: Props) {
   const { act } = useBackend();
   const distance = (value: number) => distanceLabel(value, data.au_scale);
-  const contact =
-    focusedContact !== null
-      ? data.ship_contacts.find((record) => record.id === focusedContact)
-      : undefined;
+  const selectedContact = data.ship_contacts.find(
+    (record) => record.id === focusedContact,
+  );
+  const lastFix = data.target_lost ? data.target_last_known : null;
+  const lost = lastFix && lastFix.id === focusedContact;
+  const contact = lost ? lastFix : selectedContact;
+  const tracking = contact && contact.id === data.target_lock?.id;
+  const trackingBlocked = data.relocating || data.approach || data.jumping;
   const rescueBearing =
     contact?.fauna?.kind === 'human' &&
     data.rescue_bearing?.contact_id === contact.id
@@ -52,7 +56,7 @@ export function Scanner({ data, focusedContact }: Props) {
       : undefined;
   const rows: [string, string][] = [];
   if (contact) {
-    const approach = closestApproach(data, contact);
+    const approach = lost ? null : closestApproach(data, contact);
     rows.push(
       ['ДИСТ', distance(Math.hypot(contact.x - data.x, contact.y - data.y))],
       ['ПЕЛ', bearing(data, contact.x, contact.y)],
@@ -75,6 +79,7 @@ export function Scanner({ data, focusedContact }: Props) {
           ? `${distance(approach.distance)} / ${Math.round(approach.time)} с`
           : 'Расходимся',
       ]);
+    if (lost) rows.push(['СИГНАЛ', 'Последняя отметка']);
     rows.push(
       [
         'КАНАЛ',
@@ -188,6 +193,28 @@ export function Scanner({ data, focusedContact }: Props) {
           {contact?.identity && <small>{contact.identity.faction}</small>}
         </figcaption>
       </figure>
+      {contact && !contact.fauna && (
+        <>
+          {!tracking && !!selectedContact?.trackable && (
+            <Button
+              icon="crosshairs"
+              disabled={!!trackingBlocked}
+              onClick={() => act('radar_lock', { value: selectedContact.id })}
+            >
+              Сопровождать
+            </Button>
+          )}
+          {(tracking || lost) && (
+            <Button
+              icon="xmark"
+              disabled={!!trackingBlocked}
+              onClick={() => act('radar_unlock')}
+            >
+              {lost ? 'Убрать отметку' : 'Снять сопровождение'}
+            </Button>
+          )}
+        </>
+      )}
       {contact?.fauna && (
         <Button
           className="SpaceNavigation__approach-biosignature"

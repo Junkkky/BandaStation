@@ -80,11 +80,11 @@
 	TEST_ASSERT(navigation.set_engines_running(TRUE), "A warm turbine must start the actual nozzle")
 	navigation.throttle = 100
 	burn()
-	TEST_ASSERT_EQUAL(energy_to_power(grid.newavail), 300 KILO WATTS, "Standard turbine output must be 300 kW")
+	TEST_ASSERT_EQUAL(energy_to_power(grid.newavail), 100 KILO WATTS, "The turbine must supply its rated 100 kW to the cable")
 	TEST_ASSERT(ship.engine_output(nozzle) > 0, "The hot plasma remaining after the burn must deliver thrust")
 	TEST_ASSERT(block.toggle_overdrive(), "A warm turbine can engage boost")
 	burn()
-	TEST_ASSERT_EQUAL(energy_to_power(grid.newavail), 450 KILO WATTS, "Boost must increase real generation")
+	TEST_ASSERT_EQUAL(energy_to_power(grid.newavail), 100 KILO WATTS, "Boost must leave the generator within its electrical rating")
 	TEST_ASSERT(block.control("power", list()), "Stop the warmed turbine")
 	TEST_ASSERT_EQUAL(ship.engine_output(nozzle), 0, "Stopping the turbine must immediately deny thrust from its remaining buffer")
 

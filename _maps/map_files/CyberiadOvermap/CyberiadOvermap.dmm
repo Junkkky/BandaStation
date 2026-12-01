@@ -42283,7 +42283,7 @@
 /obj/effect/turf_decal/tile/blue/anticorner/contrasted{
 	dir = 4
 	},
-/obj/machinery/computer/overmap_navigation{
+/obj/machinery/computer/overmap_station_radar{
 	use_power = 1
 	},
 /turf/open/floor/iron,
@@ -76637,7 +76637,7 @@
 /obj/effect/turf_decal/tile/blue/anticorner/contrasted{
 	dir = 1
 	},
-/obj/machinery/computer/overmap_navigation{
+/obj/machinery/computer/overmap_station_radar{
 	use_power = 1
 	},
 /turf/open/floor/iron,
@@ -97506,7 +97506,7 @@
 /obj/effect/turf_decal/tile/blue/half/contrasted{
 	dir = 1
 	},
-/obj/machinery/computer/overmap_navigation{
+/obj/machinery/computer/overmap_station_radar{
 	use_power = 1
 	},
 /turf/open/floor/iron,

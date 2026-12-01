@@ -30,39 +30,7 @@
 
   &__instruments {
     align-content: start;
-    grid-template-rows: repeat(3, max-content);
-  }
-
-  &__lock.SpaceNavigation__contacts {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 3px 8px;
-    padding: 6px 9px;
-    font-size: 13px;
-
-    strong,
-    .ShipWeapons__identity,
-    .ShipWeapons__lock-reading {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .ShipWeapons__identity:empty {
-      display: none;
-    }
-
-    .ShipWeapons__identity,
-    .ShipWeapons__lock-reading {
-      grid-column: 1 / -1;
-    }
-
-    .Button {
-      grid-column: 2;
-      grid-row: 1;
-      padding: 3px 7px;
-    }
+    grid-template-rows: repeat(2, max-content);
   }
 
   &__mounts .SpaceNavigation__screen-label span {
@@ -354,21 +322,16 @@
 
     &__body {
       grid-template-columns: minmax(0, 1fr) minmax(118px, 30%);
-      grid-template-rows: auto minmax(150px, 1fr) auto;
+      grid-template-rows: minmax(150px, 1fr) auto;
     }
 
     &__instruments {
       display: contents;
     }
 
-    &__lock.SpaceNavigation__contacts {
-      grid-column: 1 / -1;
-      grid-row: 1;
-    }
-
     &__contacts {
       grid-column: 2;
-      grid-row: 2;
+      grid-row: 1;
 
       .SpaceNavigation__routes .Button__content {
         display: grid;
@@ -382,7 +345,7 @@
 
     &__mounts {
       grid-column: 1 / -1;
-      grid-row: 3;
+      grid-row: 2;
     }
 
     &__mount-list {

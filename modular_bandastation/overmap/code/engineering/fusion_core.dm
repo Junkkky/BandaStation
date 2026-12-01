@@ -1,5 +1,11 @@
 /// Fraction of the temperature difference available to exchange with chamber air per second.
 #define OVERMAP_CORE_CHAMBER_EXCHANGE 0.05
+/// Percent chance per second for an unbuckled crew member to lose their footing under thrust.
+#define OVERMAP_CORE_OVERDRIVE_FALL_CHANCE 2
+/// Full-thrust seconds over which the loaded drive adds its extra casing heat.
+#define OVERMAP_CORE_OVERDRIVE_HEAT_RAMP 120
+/// Allow sustained flight before the drive starts transferring extra waste heat to the casing.
+#define OVERMAP_CORE_OVERDRIVE_HEAT_DELAY 45
 
 /** Circuit board for the ship fusion core. */
 /obj/item/circuitboard/machine/overmap_fusion_core
@@ -11,6 +17,12 @@
 		/datum/stock_part/capacitor = 2,
 		/obj/item/stack/sheet/plasteel = 5,
 	)
+
+/datum/design/board/overmap_fusion_core
+	parent_type = /datum/design/board/stationtrauma_engine
+	name = "Плата термоядерного ядра"
+	desc = "Плата корабельного ядра с тритиевым питанием и гелиевым выходом."
+	build_path = /obj/item/circuitboard/machine/overmap_fusion_core
 
 /**
  * Ship fusion core: burns tritium from its inlet, feeds the cable grid beneath it in place of portable generators,
@@ -32,6 +44,7 @@
 	layer = OBJ_LAYER
 	resistance_flags = FIRE_PROOF
 	max_integrity = 400
+	integrity_failure = 0.5
 	use_power = NO_POWER_USE
 	circuit = /obj/item/circuitboard/machine/overmap_fusion_core
 	/// Electrical heaters share the ship control contract, but consume rather than generate power.
@@ -53,16 +66,22 @@
 	var/active = FALSE
 	/// Helm afterburner: more fuel for more output, heating the core fast.
 	var/overdrive = FALSE
+	/// Full-thrust time accumulated in overdrive and recovered while off boost.
+	var/overdrive_load_seconds = 0
+	/// Additional casing heat at the end of a sustained full-thrust burn.
+	var/overdrive_waste_heat = 32 KILO WATTS
 	/// Core temperature in degrees above the 20 °C reference point.
 	var/heat = 0
-	/// Nominal electrical rating, in watts.
+	/// Reference power for casing heat, or input rating for an electrical heater.
 	var/nominal_power = OVERMAP_CORE_POWER
-	/// Gas, temperature and flow expected by a converter on the outlet network.
+	/// Electrical conversion limit regardless of fuel throughput or afterburner.
+	var/electrical_rating = OVERMAP_CORE_ELECTRICAL_RATING
+	/// Electrical power offered to the generation grid during the last interval, in watts.
+	var/generated_power = 0
+	/// Gas, temperature and flow per unit of nominal thrust on the outlet network.
 	var/propellant_gas = /datum/gas/helium
 	var/propellant_temperature = SHIP_ENGINE_OPERATING_TEMPERATURE
-	var/converter_flow = 0.52
-	/// Number of converters the source can supply at their full rated flow, if limited.
-	var/converter_supply = 0
+	var/converter_flow_per_thrust = 0.52 / 8
 	/// Thermal energy needed to raise the casing temperature one degree, in J/K.
 	var/thermal_capacity = 8000
 	/// Fraction of the excess heat dissipated per second independently of the chamber air.
@@ -87,8 +106,10 @@
 	var/interlock = TRUE
 	/// Latched heat trip; the core cannot run again until below the reset threshold.
 	var/tripped = FALSE
-	/// Hot restarts retain the warning deadline; cooling below the unsafe range clears it.
+	/// Critical running time still owed before destruction, tracked as a deadline.
 	var/meltdown_deadline = 0
+	/// Keep the reactor siren audible without restarting it every machine tick.
+	COOLDOWN_DECLARE(overheat_alarm)
 	/// Engineer's cap on the tritium injector, in moles per second.
 	var/injection_limit = OVERMAP_CORE_FUEL_RATE * OVERMAP_CORE_MAX_LEVEL / 100 * OVERMAP_CORE_OVERDRIVE_FUEL
 	/// Output the reaction aimed for on the last tick, in percent.
@@ -125,12 +146,12 @@
 /obj/machinery/atmospherics/components/binary/overmap_fusion_core/connect_to_shuttle(mapload, obj/docking_port/mobile/port, obj/docking_port/stationary/dock)
 	. = ..()
 	var/obj/docking_port/mobile/overmap_ship/previous = vessel_ref?.resolve()
-	if(previous && previous != port)
+	if(previous && (previous != port || !previous.is_in_shuttle_bounds(src) || !previous.shuttle_areas[get_area(src)]))
 		if(previous.fusion_core?.resolve() == src)
 			stop_ship_systems(previous)
 			previous.fusion_core = null
 		vessel_ref = null
-	if(!istype(port, /obj/docking_port/mobile/overmap_ship) || !port.is_in_shuttle_bounds(src))
+	if(!istype(port, /obj/docking_port/mobile/overmap_ship) || !port.is_in_shuttle_bounds(src) || !port.shuttle_areas[get_area(src)])
 		return
 	var/obj/docking_port/mobile/overmap_ship/ship = port
 	if(ship.fusion_core?.resolve() && ship.fusion_core.resolve() != src)
@@ -139,6 +160,22 @@
 	ship.fusion_core = WEAKREF(src)
 	ship.central_propulsion = TRUE
 	bind_converters()
+
+/obj/machinery/atmospherics/components/binary/overmap_fusion_core/Moved(atom/old_loc, movement_dir, forced, list/old_locs, momentum_change = TRUE)
+	. = ..()
+	if(momentum_change && old_loc != loc && !QDELETED(src))
+		connect_to_shuttle(FALSE, isturf(loc) ? SSshuttle.get_containing_shuttle(src) : null)
+
+/obj/machinery/atmospherics/components/binary/overmap_fusion_core/atom_break(damage_flag)
+	. = ..()
+	active = FALSE
+	overdrive = FALSE
+	output = 0
+	fuel_flow = 0
+	power_draw = 0
+	generated_power = 0
+	stop_ship_systems(vessel_ref?.resolve())
+	refresh_effects()
 
 /obj/machinery/atmospherics/components/binary/overmap_fusion_core/Destroy()
 	QDEL_NULL(soundloop)
@@ -299,16 +336,11 @@
 	var/datum/pipeline/line = parents[2]
 	if(!ship || !line)
 		return
-	var/list/connected = list()
 	for(var/obj/machinery/atmospherics/components/unary/ship_engine_heater/converter in line.other_atmos_machines)
 		if(!ship.shuttle_areas[get_area(converter)] || !ship.is_in_shuttle_bounds(converter))
 			continue
 		converter.core = WEAKREF(src)
-		if(converter.bind_nozzle(ship))
-			connected += converter
-	var/flow_share = converter_supply ? min(1, converter_supply / max(1, length(connected))) : 1
-	for(var/obj/machinery/atmospherics/components/unary/ship_engine_heater/converter as anything in connected)
-		converter.flow_share = flow_share
+		converter.bind_nozzle(ship)
 
 /** Whether overdrive is actually raising the output. */
 /obj/machinery/atmospherics/components/binary/overmap_fusion_core/proc/overdrive_active()
@@ -344,14 +376,26 @@
 	output = 0
 	fuel_flow = 0
 	power_draw = 0
+	generated_power = 0
 	target = 0
 	if(active && !tripped && anchored && !panel_open && is_operational)
 		target = auto ? auto_level(ship) : level
 		if(ship?.get_navigation()?.quiet_running.phase)
 			target = OVERMAP_CORE_IDLE_LEVEL + (target - OVERMAP_CORE_IDLE_LEVEL) * ship.get_navigation().quiet_running.quiet_recovery()
 		deliver(seconds_per_tick)
+		if(!is_electric && output > 0)
+			var/obj/structure/cable/cable = locate() in loc
+			if(cable?.powernet)
+				generated_power = electrical_rating * min(1, output)
+				cable.add_avail(generated_power * seconds_per_tick)
+	var/datum/overmap/navigation/space/navigation = ship?.get_navigation()
+	var/boost_load = overdrive_active() ? (navigation?.commanded_thrust() || 0) : 0
+	if(boost_load && !navigation.propulsion_available())
+		boost_load = 0
+	overdrive_load_seconds = clamp(overdrive_load_seconds + (boost_load || -1) * seconds_per_tick, 0, OVERMAP_CORE_OVERDRIVE_HEAT_RAMP)
+	var/boost_heat = overdrive_waste_heat * boost_load * clamp((overdrive_load_seconds - OVERMAP_CORE_OVERDRIVE_HEAT_DELAY) / (OVERMAP_CORE_OVERDRIVE_HEAT_RAMP - OVERMAP_CORE_OVERDRIVE_HEAT_DELAY), 0, 1)
 	var/passive_fraction = 1 - ((1 - passive_heat_loss) ** seconds_per_tick)
-	var/equilibrium = thermal_watts() / (thermal_capacity * passive_heat_loss)
+	var/equilibrium = (thermal_watts() + boost_heat) / (thermal_capacity * passive_heat_loss)
 	heat += (equilibrium - heat) * passive_fraction
 	var/chamber_fraction = 1 - ((1 - OVERMAP_CORE_CHAMBER_EXCHANGE) ** seconds_per_tick)
 	chamber_heat_watts = exchange_room_heat(chamber_fraction) / seconds_per_tick
@@ -365,26 +409,34 @@
 	else if(tripped && heat <= restart_heat)
 		tripped = FALSE
 
-	if(heat < trip_heat)
+	var/burning_unsafe = !interlock && active && (output > 0 || power_draw > 0)
+	if(heat < trip_heat || interlock)
 		meltdown_deadline = 0
-	else if(!interlock && active && (output > 0 || power_draw > 0))
+	else if(burning_unsafe && heat >= OVERMAP_CORE_MELTDOWN_HEAT)
 		if(!meltdown_deadline)
 			meltdown_deadline = world.time + meltdown_grace
-			playsound(src, 'sound/machines/warning-buzzer.ogg', 75, FALSE)
-			say("Опасный перегрев ядра! Остановите установку и охладите её.")
-		if(heat >= OVERMAP_CORE_MELTDOWN_HEAT && world.time >= meltdown_deadline)
+			COOLDOWN_RESET(src, overheat_alarm)
+		if(world.time >= meltdown_deadline)
 			meltdown()
 			return
-		if(heat >= damage_heat)
-			overheat_damage(seconds_per_tick)
-			if(QDELETED(src))
-				return
+	else if(meltdown_deadline)
+		// Interrupting a critical burn buys cooling time without refilling its countdown.
+		meltdown_deadline += seconds_per_tick SECONDS
+	if(burning_unsafe && heat >= damage_heat)
+		overheat_damage(seconds_per_tick)
+		if(QDELETED(src))
+			return
+	if(heat >= warning_heat && COOLDOWN_FINISHED(src, overheat_alarm))
+		COOLDOWN_START(src, overheat_alarm, 10 SECONDS)
+		playsound(src, 'sound/effects/siren.ogg', 65, FALSE, pressure_affected = FALSE)
+		if(meltdown_deadline && heat >= OVERMAP_CORE_MELTDOWN_HEAT && burning_unsafe)
+			announce_meltdown(ship)
 
 	var/radiation = radiation_range()
 	if(radiation)
 		radiation_pulse(src, max_range = radiation, threshold = RAD_MEDIUM_INSULATION, chance = DEFAULT_RADIATION_CHANCE * (1 + 2 * output), minimum_exposure_time = OVERMAP_CORE_RADIATION_EXPOSURE)
-		if(ship?.engines_running && overdrive_active() && ship.get_navigation()?.commanded_thrust() > 0)
-			rumble_crew(ship)
+	if(boost_load && overdrive_active())
+		rumble_crew(ship, seconds_per_tick)
 	refresh_effects()
 
 /** The generator accounts for its own reaction once, including when recharging a loaded SMES. */
@@ -422,9 +474,9 @@
 		return need
 	var/charging = 0
 	for(var/obj/machinery/power/smes/battery as anything in grid_batteries())
-		if(battery.input_attempt && battery_fraction(battery) < 1)
+		if(battery.is_operational && battery.input_attempt && battery_fraction(battery) < 1)
 			charging += battery.input_level
-	return clamp(max(need, 100 * charging / nominal_power), OVERMAP_CORE_IDLE_LEVEL, 100)
+	return clamp(max(need, 100 * charging / electrical_rating), OVERMAP_CORE_IDLE_LEVEL, 100)
 
 /** Generators see SMES input terminals, heaters see SMES output connections on their cable. */
 /obj/machinery/atmospherics/components/binary/overmap_fusion_core/proc/grid_batteries()
@@ -473,6 +525,17 @@
 	// A ship reactor catastrophe exceeds the ordinary bomb cap without changing caps for other explosives.
 	explosion(ground, devastation_range = 10, heavy_impact_range = 14, light_impact_range = 18, flame_range = 12, ignorecap = TRUE)
 
+/// Give the engineering crew the current timer from its powered console.
+/obj/machinery/atmospherics/components/binary/overmap_fusion_core/proc/announce_meltdown(obj/docking_port/mobile/overmap_ship/ship)
+	var/seconds = CEILING((meltdown_deadline - world.time) / (1 SECONDS), 1)
+	var/message = "Внимание. До разрушения ядра: [seconds] секунд."
+	if(ship)
+		for(var/obj/machinery/computer/overmap_fusion_monitor/monitor as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/computer/overmap_fusion_monitor))
+			if(monitor.is_operational && ship.is_in_shuttle_bounds(monitor))
+				monitor.overmap_local_announcement(message)
+				return
+	overmap_local_announcement(message)
+
 /**
  * Burn actual tritium, feed the cable beneath the core and push hot helium to the outlet line.
  *
@@ -489,9 +552,6 @@
 		return
 	fuel_flow = burned.moles[/datum/gas/tritium] / seconds_per_tick
 	output = fuel_flow / fuel_per_output
-	// shortcut: feeds the cable's grid directly instead of being a grid node, so power monitors do not list the core; make it a power machine with atmos ports if that matters.
-	var/obj/structure/cable/cable = locate() in loc
-	cable?.add_avail(nominal_power * output * seconds_per_tick)
 	var/datum/gas_mixture/exhaust = airs[2]
 	if(exhaust.return_pressure() >= OVERMAP_CORE_EXHAUST_PRESSURE)
 		update_parents()
@@ -510,8 +570,9 @@
 	output = 0
 	fuel_flow = 0
 	power_draw = 0
+	generated_power = 0
 	stop_ship_systems(vessel_ref?.resolve())
-	playsound(src, 'sound/machines/warning-buzzer.ogg', 75, FALSE)
+	COOLDOWN_RESET(src, overheat_alarm)
 	say("Перегрев ядра: аварийная остановка.")
 
 /** Drop propulsion and conventional masking immediately, retaining the ship's drift and reserve grid. */
@@ -522,11 +583,17 @@
 		if(!device.admin_cloak)
 			device.disable_cloak()
 
-/** Crew aboard feel a thrusting overdrive as a steady rumble, renewed every machine tick; the shake is purely visual. */
-/obj/machinery/atmospherics/components/binary/overmap_fusion_core/proc/rumble_crew(obj/docking_port/mobile/overmap_ship/ship)
-	for(var/mob/crew as anything in SSmobs.clients_by_zlevel[ship.z])
-		if(ship.is_in_shuttle_bounds(crew))
-			shake_camera(crew, 2 SECONDS, 0.35)
+/** Shake each occupied deck during overdrive. Standing crew without a seat can lose their footing. */
+/obj/machinery/atmospherics/components/binary/overmap_fusion_core/proc/rumble_crew(obj/docking_port/mobile/overmap_ship/ship, seconds_per_tick)
+	var/list/decks = length(ship.owned_z_levels) > 1 ? ship.owned_z_levels : list(ship.z)
+	for(var/deck in decks)
+		for(var/mob/living/crew as anything in SSmobs.clients_by_zlevel[deck])
+			if(!ship.is_in_shuttle_bounds(crew))
+				continue
+			shake_camera(crew, 2 SECONDS, 0.28)
+			if(!crew.buckled && crew.body_position == STANDING_UP && SPT_PROB(OVERMAP_CORE_OVERDRIVE_FALL_CHANCE, seconds_per_tick))
+				if(crew.Knockdown(1 SECONDS))
+					crew.visible_message(span_warning("[capitalize(crew.declent_ru(NOMINATIVE))] падает на пол."), span_warning("Вы падаете на пол."))
 
 /** Tritium gauge of the inlet supply, including canisters behind inlet pumps. */
 /obj/machinery/atmospherics/components/binary/overmap_fusion_core/proc/fuel_reserve()
@@ -557,10 +624,15 @@
 	var/datum/overmap/navigation/space/map = ship?.get_navigation()
 	var/list/batteries = list()
 	for(var/obj/machinery/power/smes/battery as anything in grid_batteries())
+		var/stored_energy = 0
+		for(var/obj/item/stock_parts/power_store/cell in battery.component_parts)
+			stored_energy += cell.charge()
 		batteries += list(list(
 			"charge" = round(100 * battery_fraction(battery)),
-			"charging" = battery.inputting,
-			"input" = round(battery.input_level / (1 KILO WATTS), 0.1),
+			"stored_kj" = round(stored_energy / 1000, 0.1),
+			"input" = battery.is_operational && battery.inputting ? energy_to_power(battery.input_used) : 0,
+			"output" = battery.is_operational && battery.outputting ? energy_to_power(battery.output_used) : 0,
+			"fault" = !battery.is_operational,
 		))
 	var/datum/gas_mixture/exhaust = airs[2]
 	var/datum/gas_mixture/room = isopenturf(loc) ? loc.return_air() : null
@@ -583,13 +655,15 @@
 		"restart_temperature" = restart_heat + 20,
 		"damage_temperature" = damage_heat + 20,
 		"critical_temperature" = OVERMAP_CORE_MELTDOWN_HEAT + 20,
+		"meltdown_seconds" = meltdown_deadline && !interlock && active && heat >= OVERMAP_CORE_MELTDOWN_HEAT && (output > 0 || power_draw > 0) ? max(0, CEILING((meltdown_deadline - world.time) / (1 SECONDS), 1)) : null,
 		"chamber_heat" = round(chamber_heat_watts / (1 KILO WATTS), 0.01),
-		"power" = round((is_electric ? power_draw : nominal_power * output) / (1 KILO WATTS), 0.1),
+		"power" = round((is_electric ? power_draw : generated_power) / (1 KILO WATTS), 0.1),
 		"fuel_flow" = round(fuel_flow, 0.01),
 		"injection_limit" = round(injection_limit, 0.1),
 		"injection_max" = OVERMAP_CORE_FUEL_RATE * OVERMAP_CORE_MAX_LEVEL / 100 * OVERMAP_CORE_OVERDRIVE_FUEL,
 		"grid" = !!(locate(/obj/structure/cable) in loc),
 		"batteries" = batteries,
+		"ship_systems" = map?.engineering_system_data(),
 		"exhaust_pressure" = round(exhaust.return_pressure(), 0.1),
 		"room_temperature" = room ? round(room.temperature - T0C, 0.1) : null,
 		"radiation" = radiation_range(),
@@ -634,6 +708,7 @@
 				output = 0
 				fuel_flow = 0
 				power_draw = 0
+				generated_power = 0
 				stop_ship_systems(vessel_ref?.resolve())
 				refresh_effects()
 		if("auto")
@@ -750,3 +825,6 @@
 	volume = 18
 
 #undef OVERMAP_CORE_CHAMBER_EXCHANGE
+#undef OVERMAP_CORE_OVERDRIVE_FALL_CHANCE
+#undef OVERMAP_CORE_OVERDRIVE_HEAT_RAMP
+#undef OVERMAP_CORE_OVERDRIVE_HEAT_DELAY

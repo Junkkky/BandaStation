@@ -99,6 +99,7 @@
 	navigation = mobile
 
 /datum/overmap/observer/Destroy()
+	QDEL_NULL(active_radar_sound)
 	navigation = null
 	ship_observations.Cut()
 	radar_emissions.Cut()
@@ -276,7 +277,7 @@
 	var/visibility = target.radar_visibility()
 	if(sample["mode"] == "active")
 		var/distance_squared = (target.motion.sector_x - position_x()) ** 2 + (target.motion.sector_y - position_y()) ** 2
-		return visibility == OVERMAP_RADAR_VISIBLE && radar_environment_visible(target, distance_squared) ? sample : null
+		return visibility == OVERMAP_RADAR_VISIBLE && distance_squared <= active_radar_range() ** 2 && radar_environment_visible(target, distance_squared) ? sample : null
 	if(radar_sees(target, passive_radar_range(), TRUE) \
 		&& (visibility == OVERMAP_RADAR_VISIBLE || sample["visual_only"]))
 		return sample
@@ -300,9 +301,15 @@
 	var/had_observation = ship_observations.Remove(id)
 	var/had_emission = radar_emissions.Remove(emitter)
 	var/datum/overmap/navigation/space/ship = navigation
-	if(istype(ship) && ship.radar_lock_id == id)
-		ship.clear_radar_lock(lost = TRUE)
-		had_observation = TRUE
+	if(istype(ship))
+		var/datum/weakref/target_ref = ship.radar_target_sample?["target_ref"]
+		var/datum/overmap/navigation/target = target_ref?.resolve()
+		if(target && REF(target.observer) == emitter && target.radar_visibility() == OVERMAP_RADAR_HIDDEN)
+			ship.clear_radar_lock()
+			had_observation = TRUE
+		else if(ship.radar_lock_id == id)
+			ship.clear_radar_lock(lost = TRUE)
+			had_observation = TRUE
 	if(had_observation || had_emission)
 		chart_changed()
 	return had_observation || had_emission

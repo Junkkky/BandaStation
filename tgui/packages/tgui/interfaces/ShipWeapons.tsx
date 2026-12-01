@@ -13,6 +13,7 @@ import {
   type FiringSector,
   type Position,
   radarStatusLabel,
+  weaponStatusLabels,
 } from './SpaceNavigation/types';
 
 const zoomLevels = [1, 2, 4, 8] as const;
@@ -26,18 +27,6 @@ const presets = [
 ] as const;
 type Preset = (typeof presets)[number]['id'];
 
-const statusLabels = {
-  ready: 'Готово',
-  firing: 'Ведёт огонь',
-  charging: 'Накопитель заряжается',
-  reload: 'Перезарядка',
-  empty: 'Нет боеприпасов',
-  low_power: 'Не хватает питания на выстрел',
-  fault: 'Неисправно',
-  moored: 'Вне свободного полёта',
-  obstructed: 'Дуло перекрыто',
-};
-
 type Weapon = FiringSector & {
   id: string;
   family: Exclude<Preset, 'all'>;
@@ -49,7 +38,7 @@ type Weapon = FiringSector & {
   capacitor_charge: number | null;
   capacitor_capacity: number;
   loader?: { shells: number; capacity: number; online: BooleanLike } | null;
-  status: keyof typeof statusLabels;
+  status: keyof typeof weaponStatusLabels;
   reload: number;
   reload_duration: number;
 };
@@ -83,9 +72,7 @@ export function ShipWeapons() {
 function FireControl({ data }: { data: Data }) {
   const { act } = useBackend();
   const [selection, setSelection] = useState<Preset | string[]>('all');
-  const [focusedContact, setFocusedContact] = useState<number | null>(
-    data.target_lock?.id ?? null,
-  );
+  const [focusedContact, setFocusedContact] = useState<number | null>(null);
   const [aimPoint, setAimPoint] = useState<Position | null>(null);
   const chartData = {
     ...data,
@@ -118,10 +105,6 @@ function FireControl({ data }: { data: Data }) {
     0,
     Math.min(contactPage, contactPages - 1),
   );
-  const target = data.target_lock;
-  const targetDistance = target
-    ? Math.hypot(target.x - data.x, target.y - data.y)
-    : Infinity;
   const selectedIds = selected.map(({ weapon }) => weapon.id);
   const inSector = selected.filter((mount) => !mount.problem);
   const readyCount = aimPoint
@@ -167,15 +150,6 @@ function FireControl({ data }: { data: Data }) {
             aimValid={!!inSector.length}
             onAim={data.weapons.length ? setAimPoint : undefined}
             onContact={setFocusedContact}
-            onLock={
-              data.can_control
-                ? (id) => {
-                    setFocusedContact(id);
-                    act('radar_lock', { id });
-                  }
-                : undefined
-            }
-            onUnlock={data.can_control ? () => act('radar_unlock') : undefined}
           />
           <div className="SpaceNavigation__legend ShipWeapons__legend">
             {!!selected.length && (
@@ -199,40 +173,6 @@ function FireControl({ data }: { data: Data }) {
           className="ShipWeapons__instruments"
           aria-label="Орудия и контакты"
         >
-          <section
-            className="SpaceNavigation__contacts ShipWeapons__lock"
-            aria-label="Сопровождение цели"
-          >
-            {!target ? (
-              <div role="status">
-                {data.target_lost
-                  ? 'Сопровождение потеряно'
-                  : 'Цель не захвачена'}
-              </div>
-            ) : (
-              <>
-                <strong>
-                  {target.identity?.name ||
-                    target.identity?.callsign ||
-                    `Контакт ${target.id}`}
-                </strong>
-                <div className="ShipWeapons__lock-reading">
-                  {contactDistance(data, target)}
-                </div>
-                <div className="ShipWeapons__lock-reading">
-                  {data.weapons.some((weapon) => targetDistance <= weapon.range)
-                    ? 'В дальности орудий'
-                    : 'Вне дальности орудий'}
-                </div>
-                <Button
-                  disabled={!data.can_control}
-                  onClick={() => act('radar_unlock')}
-                >
-                  Снять захват
-                </Button>
-              </>
-            )}
-          </section>
           <section
             className="SpaceNavigation__contacts ShipWeapons__mounts"
             aria-labelledby="gunnery-mounts-label"
@@ -481,7 +421,7 @@ function WeaponRow({
         </strong>
         <span className="ShipWeapons__mount-reading">
           <span data-ready={status === 'ready' && !problem}>
-            {(status === 'ready' && problem) || statusLabels[status]}
+            {(status === 'ready' && problem) || weaponStatusLabels[status]}
             {status === 'reload' && ` · ${weapon.reload.toFixed(1)} с`}
           </span>
           {weapon.ammo_name && (

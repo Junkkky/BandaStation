@@ -96,10 +96,10 @@
 		feed.process_atmos(1)
 		var/delivered_power = nozzle.engine_power * ship.engine_output(nozzle)
 		TEST_ASSERT(delivered_power > 0, "The universal converter did not deliver actual gas-powered thrust")
-		var/power_limit = min(is_plasma ? 1 : 8, nozzle.engine_power)
-		TEST_ASSERT(delivered_power <= power_limit, "A larger nozzle must not create power missing from its converter")
+		var/power_limit = is_plasma ? 1 : nozzle.engine_power
+		TEST_ASSERT(delivered_power <= power_limit, "The nozzle must stay within the output supported by its supply")
 		if(!is_plasma)
-			TEST_ASSERT_EQUAL(delivered_power, power_limit, "Adequate fusion supply must reach the lower of converter and nozzle ratings")
+			TEST_ASSERT_EQUAL(delivered_power, power_limit, "One converter on an adequate central supply must reach the nozzle's rating")
 			reactor.overdrive = TRUE
 			TEST_ASSERT_EQUAL(nozzle.engine_power * ship.engine_output(nozzle), power_limit * 1.5, "The shared source hook must preserve the existing fusion afterburner gain")
 			reactor.overdrive = FALSE
@@ -196,26 +196,32 @@
 		reactor.process(2)
 	reactor.control("interlock", list())
 	reactor.control("power", list())
+	reactor.control("level", list("value" = 150))
 	reactor.heat = 199
 	reactor.process(2)
 	TEST_ASSERT(reactor.toggle_overdrive(), "A hot unprotected reaction can still enter overdrive")
+	var/turf/open/reactor_floor = reactor.loc
+	var/datum/gas_mixture/chamber = reactor_floor.return_air()
+	var/chamber_temperature = chamber.temperature
+	chamber.temperature = T20C + 200
+	reactor.heat = 200
 	reactor.process(2)
 	TEST_ASSERT(!QDELETED(reactor), "The first unprotected critical tick must warn rather than explode")
 	var/deadline = reactor.meltdown_deadline
 	TEST_ASSERT_EQUAL(deadline, world.time + 60 SECONDS, "The engineer must have a real minute after the warning")
 	reactor.process(120)
 	TEST_ASSERT(!QDELETED(reactor), "A large physics interval must not skip the real warning grace period")
+	chamber.temperature = chamber_temperature
 	reactor.control("power", list())
 	reactor.process(2)
 	TEST_ASSERT(!QDELETED(reactor) && !reactor.active, "An engineer must be able to stop the hot reaction")
-	reactor.control("power", list())
-	reactor.process(2)
-	TEST_ASSERT_EQUAL(reactor.meltdown_deadline, deadline, "Toggling a still-hot reaction must not reset its warning deadline")
+	TEST_ASSERT_EQUAL(reactor.meltdown_deadline, deadline + 2 SECONDS, "Stopping a still-hot reaction must pause its remaining countdown")
+	TEST_ASSERT(reactor.control("power", list()), "The still-hot core must not be locked out by a previous warning")
 	reactor.control("power", list())
 	reactor.process(300)
 	TEST_ASSERT_EQUAL(reactor.meltdown_deadline, 0, "Stopping and actually cooling the core must clear the emergency")
 
-/// A large standard nozzle remains limited by a small or plasma converter.
+/// A large standard nozzle reaches full thrust with a single converter on a central supply.
 /datum/unit_test/overmap_standard_dock/nozzles/large
 	nozzle_type = /obj/machinery/power/shuttle_engine/large/standard
 
@@ -239,7 +245,7 @@
 		TEST_ASSERT(!length(nozzle.locs ^ original_footprint), "The nozzle must cover exactly its original tiles")
 		TEST_ASSERT(!nozzle.pixel_x && !nozzle.pixel_y, "The nozzle sprite must return to the original mount without an offset")
 
-/// A three-by-three nozzle must bind beyond its full footprint and remain limited by its converter.
+/// A three-by-three nozzle must bind beyond its full footprint and reach its rated flow.
 /datum/unit_test/overmap_standard_dock/nozzles/huge
 	nozzle_type = /obj/machinery/power/shuttle_engine/huge/standard
 
