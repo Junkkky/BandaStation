@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"scope": "Ship combat world sprites.",
+	"scope": "Ship combat world sprites and sound effects.",
 	"assets": [
 		{
 			"path": "modular_bandastation/space_combat/icons/patrol_consoles.dmi",
@@ -106,6 +106,110 @@
 			],
 			"source": null,
 			"changes": "Original four-frame pixel animation of the white-hot plasma discharge, expanding violet rings and fading filaments."
+		},
+		{
+			"path": "modular_bandastation/space_combat/sound/shield_hit1.ogg",
+			"sha256": "0a44e93b37bc6776b5a2a4313cb4b61706cf21402a32f56807d161d8135ee423",
+			"license": "CC-BY-SA-3.0",
+			"authors": [
+				"dj-34"
+			],
+			"source": {
+				"path": "Forcefield1.wav",
+				"sha256": "eb4697aac9f2efbf9aa5bee8d5cdfbd6e7230fb6dc212efb8b9cca5343271fbd"
+			},
+			"changes": "Audio provided to the project as 24-bit stereo WAV at 48 kHz. Encoded to stereo Ogg Vorbis without additional processing."
+		},
+		{
+			"path": "modular_bandastation/space_combat/sound/shield_hit2.ogg",
+			"sha256": "4fbe0d7a44889710901abdd827a1f199946a24cc5ed1eb6ccc003f16cc30f308",
+			"license": "CC-BY-SA-3.0",
+			"authors": [
+				"dj-34"
+			],
+			"source": {
+				"path": "Forcefield2.wav",
+				"sha256": "929c00820357859bfeeee8fa20fbc3bb5853ae122cef93e637fa8a01a2d5f79a"
+			},
+			"changes": "Audio provided to the project as 24-bit stereo WAV at 48 kHz. Encoded to stereo Ogg Vorbis without additional processing."
+		},
+		{
+			"path": "modular_bandastation/space_combat/sound/shield_hit3.ogg",
+			"sha256": "8106875fb256001667dcdb6f11bc0738ae5b76f0235dff225943916fd8a47d9a",
+			"license": "CC-BY-SA-3.0",
+			"authors": [
+				"dj-34"
+			],
+			"source": {
+				"path": "Forcefield3.wav",
+				"sha256": "112451d13b8078e6912883c352a9147a487141e47ac5d869e05020ea4ac678fc"
+			},
+			"changes": "Audio provided to the project as 24-bit stereo WAV at 48 kHz. Encoded to stereo Ogg Vorbis without additional processing."
+		},
+		{
+			"path": "modular_bandastation/space_combat/sound/shield_hit4.ogg",
+			"sha256": "5828df5b6f7ec48aad8a771c02d81e5d483831f356b48a72c0da7e3da2e81ee5",
+			"license": "CC-BY-SA-3.0",
+			"authors": [
+				"dj-34"
+			],
+			"source": {
+				"path": "Forcefield4.wav",
+				"sha256": "aecb4c441197bdef5e5657764ac64247d6f6e876914ac9f68fa41ac8d67ace46"
+			},
+			"changes": "Audio provided to the project as 24-bit stereo WAV at 48 kHz. Encoded to stereo Ogg Vorbis without additional processing."
+		},
+		{
+			"path": "modular_bandastation/space_combat/sound/shield_hit5.ogg",
+			"sha256": "ab54c3dc77cc909b684da28a3eedb8471fba23447282f2999d47175196fd7fc1",
+			"license": "CC-BY-SA-3.0",
+			"authors": [
+				"dj-34"
+			],
+			"source": {
+				"path": "Forcefield5.wav",
+				"sha256": "aa4f0667e7c717d56622783368f4ca34745ab7f603933431ed4d509b25f3fdab"
+			},
+			"changes": "Audio provided to the project as 24-bit stereo WAV at 48 kHz. Encoded to stereo Ogg Vorbis without additional processing."
+		},
+		{
+			"path": "modular_bandastation/space_combat/sound/shield_hit6.ogg",
+			"sha256": "829850f5c2da3effc0a01fbb43fcc94284a3e30c1ddbb60a299e73d70d02f4d7",
+			"license": "CC-BY-SA-3.0",
+			"authors": [
+				"dj-34"
+			],
+			"source": {
+				"path": "Forcefield6.wav",
+				"sha256": "07a95f333d843880665889593f58b7b9fd9e170ed2adf867f69475e1171e6924"
+			},
+			"changes": "Audio provided to the project as 24-bit stereo WAV at 48 kHz. Encoded to stereo Ogg Vorbis without additional processing."
+		},
+		{
+			"path": "modular_bandastation/space_combat/sound/shield_hit7.ogg",
+			"sha256": "9f3512a7810d3e64ebec5bee024ab21c1eba4a835340d3a9d021426e9f476f4d",
+			"license": "CC-BY-SA-3.0",
+			"authors": [
+				"dj-34"
+			],
+			"source": {
+				"path": "Forcefield7.wav",
+				"sha256": "bdb2b7128f25a6a6602aea94a06a38909b42fb0032e12aa7a6b2fb88f4ee565a"
+			},
+			"changes": "Audio provided to the project as 24-bit stereo WAV at 48 kHz. Encoded to stereo Ogg Vorbis without additional processing."
+		},
+		{
+			"path": "modular_bandastation/space_combat/sound/shield_failure.ogg",
+			"sha256": "51fad6e05c67da0add2a535d052c68c97f427d67f08ad3e49993b45de0a77979",
+			"license": "CC-BY-SA-3.0",
+			"authors": [
+				"dj-34"
+			],
+			"source": {
+				"path": "Forcefield Failure.wav",
+				"sha256": "a8f7389b33f664ac2abd0a5e2c237c7ae7a7081ce4c0e9b64bea74f85030042e"
+			},
+			"changes": "Audio provided to the project as 24-bit stereo WAV at 48 kHz. Encoded to stereo Ogg Vorbis without additional processing."
 		}
 	]
 }

@@ -15,6 +15,8 @@
 	var/raised = FALSE
 	var/charge = 0
 	var/recover_at = 0
+	/// Hold ordinary impact sounds until the current clip has finished.
+	CLIENT_COOLDOWN_DECLARE(impact_sound_cooldown)
 
 /obj/machinery/overmap_ship_shield/post_machine_initialize()
 	. = ..()
@@ -111,9 +113,34 @@
 	var/obj/docking_port/mobile/overmap_ship/ship = vessel_ref?.resolve()
 	if(!ship?.combat_shield_active() || joules <= 0)
 		return 0
+
+	var/static/list/hit_sounds = list(
+		'modular_bandastation/space_combat/sound/shield_hit1.ogg',
+		'modular_bandastation/space_combat/sound/shield_hit2.ogg',
+		'modular_bandastation/space_combat/sound/shield_hit3.ogg',
+		'modular_bandastation/space_combat/sound/shield_hit4.ogg',
+		'modular_bandastation/space_combat/sound/shield_hit5.ogg',
+		'modular_bandastation/space_combat/sound/shield_hit6.ogg',
+		'modular_bandastation/space_combat/sound/shield_hit7.ogg',
+	)
 	var/absorbed = min(charge, joules)
 	charge -= absorbed
-	if(charge <= 0)
+	var/collapsed = charge <= 0
+	if(collapsed)
 		set_raised(FALSE)
 		recover_at = world.time + OVERMAP_SHIP_SHIELD_RECOVERY
+	else if(!CLIENT_COOLDOWN_FINISHED(src, impact_sound_cooldown))
+		return absorbed
+
+	var/shield_sound = collapsed ? 'modular_bandastation/space_combat/sound/shield_failure.ogg' : pick(hit_sounds)
+	var/sound_played = FALSE
+	for(var/mob/living/crew in SSmobs.clients_by_zlevel[ship.z])
+		if(!ship.shuttle_areas[get_area(crew)] || !ship.is_in_shuttle_bounds(crew))
+			continue
+		if(crew.playsound_local(get_turf(crew), shield_sound, 70, channel = CHANNEL_SHIP_SHIELD, pressure_affected = FALSE, use_reverb = FALSE))
+			sound_played = TRUE
+	if(sound_played && !collapsed)
+		// All shipped impact clips are 6.5 seconds if duration metadata is unavailable.
+		var/sound_duration = SSsounds.get_sound_length(shield_sound) || (6.5 SECONDS)
+		CLIENT_COOLDOWN_START(src, impact_sound_cooldown, sound_duration)
 	return absorbed
