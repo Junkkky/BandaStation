@@ -67,6 +67,14 @@
 			"changes": "Original seamless 960-pixel layers for dark nebulae, translucent mist, stars, and longitudinal bluespace streaks."
 		},
 		{
+			"path": "modular_bandastation/objects/icons/stamp_icons/large_stamp-nt_fleet.png",
+			"sha256": "2b1b376200b73e89d9f1929dbee7faa682a1e96696d2b990969a5ffc85a757f1",
+			"license": "CC-BY-SA-3.0",
+			"authors": ["BandaStation contributors", "tgstation contributors"],
+			"source": {"attribution": "modular_bandastation/objects/icons/attributions.txt"},
+			"changes": "Fleet seal adapted from the NanoTrasen representative stamp with the NanoTrasen logo and English fleet lettering."
+		},
+		{
 			"path": "modular_bandastation/overmap/icons/nt_patrol_areas.dmi",
 			"sha256": "19dc1ba27cc76a60726d7a908d7d416f1305b1e42831f20b52581e0092bfaf3a",
 			"license": "CC-BY-SA-3.0",
