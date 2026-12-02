@@ -793,6 +793,7 @@
 	backpack_contents = list(
 		/obj/item/melee/baton/security/loaded/hos = 1,
 		/obj/item/clothing/head/beret/ert/red = 1,
+		/obj/item/stamp/nt_fleet = 1,
 	)
 
 /datum/outfit/job/nt_patrol/deputy
