@@ -94,3 +94,5 @@ The `exploreverse_battery` and `exploreverse_battery_charge1`…`_charge3` state
 # Junior officer's presentation rapier
 
 The `junior_officer_rapier` item and in-hand sprites recolour the hilt of `centcom_sabre` from [BandaStation #842](https://github.com/ss220club/BandaStation/pull/842), contributed by konushi.
+
+The `junior_officer_sheath` and `junior_officer_sheath-full` sprites adapt `centcom_sheath` from the same contribution. The scabbard uses the rapier grip's navy palette and its fittings use the guard's silver tones.

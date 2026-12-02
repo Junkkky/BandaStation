@@ -166,3 +166,102 @@
 	TEST_ASSERT(islist(miner.hat_offset) && islist(miner.hat_offset["north"]), "The stock miner hat position must contain directional coordinates.")
 	TEST_ASSERT_EQUAL(miner.hat_offset["north"][2], 0, "Switching back to the standard miner should restore its original hat height.")
 
+/datum/unit_test/niko_standby
+	priority = TEST_LONGER
+
+/// Wait for a range so the assertion does not depend on running in the same tick as the timer.
+/datum/unit_test/niko_standby/proc/wait_for_step(mob/living/silicon/robot/borg, minimum, maximum)
+	var/deadline = world.time + 5 SECONDS
+	while(world.time < deadline && (borg.niko_standby_step < minimum || borg.niko_standby_step > maximum))
+		sleep(world.tick_lag)
+	return borg.niko_standby_step >= minimum && borg.niko_standby_step <= maximum
+
+/datum/unit_test/niko_standby/Run()
+	var/mob/living/silicon/robot/borg = allocate(__IMPLIED_TYPE__, run_loc_floor_bottom_left)
+	var/datum/client_interface/pilot = allocate(/datum/client_interface)
+	borg.mock_client = pilot
+	borg.add_faction(ROLE_NINJA)
+	borg.model.transform_to(/obj/item/robot_model/saboteur, forced = TRUE, transform = FALSE)
+	pilot.donator_level = DONATOR_TIER_2
+	TEST_ASSERT(!borg.model.apply_skin("Ниндзя (мейл)"), "The T2 pilot equipped the NiKO skin.")
+	borg.update_icons()
+	TEST_ASSERT_NULL(borg.niko_standby_action, "A stock borg received the NiKO action.")
+
+	pilot.donator_level = DONATOR_TIER_3
+	TEST_ASSERT(borg.model.apply_skin("Ниндзя (мейл)"), "The T3 pilot could not equip the ninja NiKO skin.")
+	borg.icon = borg.model.cyborg_icon
+	borg.hat_offset = borg.model.hat_offset
+	borg.update_icons()
+	var/datum/action/niko_standby/action = borg.niko_standby_action
+	TEST_ASSERT_NOTNULL(action, "Equipping NiKO did not grant the standby action.")
+	TEST_ASSERT(action in borg.actions, "The standby action was not granted to the borg.")
+	borg.place_on_head(allocate(/obj/item/clothing/head/beret))
+	TEST_ASSERT(action.Trigger(borg), "The standby button failed to start the descent.")
+	TEST_ASSERT(wait_for_step(borg, 2, 9), "The descent never reached an intermediate pose.")
+	var/step_before_turn = borg.niko_standby_step
+	borg.opened = TRUE
+	borg.wiresexposed = TRUE
+	borg.setDir(EAST)
+	borg.update_icons()
+	TEST_ASSERT_EQUAL(borg.niko_standby_step, step_before_turn, "Turning or redrawing restarted the descent.")
+	TEST_ASSERT_EQUAL(borg.icon_state, "ninja_m_kneel[step_before_turn]", "A redraw replaced the moving chassis with its standing state.")
+	TEST_ASSERT_EQUAL(borg.eye_lights?.icon_state, "ninja_m_kneel[step_before_turn]_e", "The visor did not follow the lowering head.")
+	TEST_ASSERT_EQUAL(borg.hat_overlay?.pixel_z, borg.model.hat_offset["east"][2] - step_before_turn, "The hat did not follow the turned and lowered head.")
+	TEST_ASSERT_EQUAL(borg.niko_standby_action, action, "A redraw replaced the player's standby action.")
+	var/panel_offset
+	for(var/mutable_appearance/overlay as anything in borg.overlays)
+		if(overlay.icon_state == "ov-opencover +w")
+			panel_offset = overlay.pixel_z
+			break
+	TEST_ASSERT_EQUAL(panel_offset, -step_before_turn, "The exposed wires did not follow the lowering torso.")
+	borg.opened = FALSE
+	borg.wiresexposed = FALSE
+
+	var/deadline = world.time + 5 SECONDS
+	UNTIL(borg.eye_lights?.icon_state == "ninja_m_standby_e" || world.time >= deadline)
+	TEST_ASSERT_EQUAL(borg.niko_standby_step, 10, "The visor went dark before the borg reached the ground.")
+	TEST_ASSERT_EQUAL(borg.eye_lights?.icon_state, "ninja_m_standby_e", "The visor did not go dark after landing.")
+	borg.toggle_headlamp()
+	TEST_ASSERT_EQUAL(borg.eye_lights?.icon_state, "ninja_m_standby_l", "The lamp on the kneeling borg used the wrong pose.")
+	borg.toggle_headlamp(TRUE)
+	TEST_ASSERT_EQUAL(borg.eye_lights?.icon_state, "ninja_m_standby_e", "Turning off the lamp lit the visor or woke the borg.")
+
+	TEST_ASSERT(action.Trigger(borg), "The standby button failed to start the ascent.")
+	TEST_ASSERT(wait_for_step(borg, 2, 9), "Waking from standby skipped the rise.")
+	TEST_ASSERT(wait_for_step(borg, 0, 0), "The wake animation did not finish.")
+	TEST_ASSERT_EQUAL(borg.icon_state, "ninja_m", "Waking on the spot did not restore the standing chassis.")
+	TEST_ASSERT_EQUAL(borg.eye_lights?.icon_state, "ninja_m_e", "Waking on the spot did not restore the working visor.")
+	TEST_ASSERT_EQUAL(borg.hat_overlay?.pixel_z, borg.model.hat_offset["east"][2], "The standing borg's hat retained a kneeling offset.")
+
+	TEST_ASSERT(action.Trigger(borg), "The borg could not enter standby a second time.")
+	TEST_ASSERT(wait_for_step(borg, 3, 8), "The repeated descent skipped its intermediate poses.")
+	var/step_before_reversal = borg.niko_standby_step
+	TEST_ASSERT(action.Trigger(borg), "The action could not reverse a descent in progress.")
+	TEST_ASSERT(!borg.niko_standby_requested && borg.niko_standby_step > 0 && borg.niko_standby_step <= step_before_reversal, "Reversing the descent jumped to an endpoint.")
+	var/turf/destination = get_step(run_loc_floor_bottom_left, NORTH)
+	TEST_ASSERT(borg.Move(destination, NORTH), "The cosmetic pose blocked movement.")
+	TEST_ASSERT(!borg.niko_standby_requested && !borg.niko_standby_step, "A moving NiKO did not stand up immediately.")
+	TEST_ASSERT_EQUAL(borg.icon_state, "ninja_m", "The moving NiKO kept a kneeling sprite.")
+
+	TEST_ASSERT(action.Trigger(borg), "Moving prevented another standby request.")
+	TEST_ASSERT(wait_for_step(borg, 2, 9), "The second descent did not start.")
+	var/obj/item/borg_chameleon/projector = locate() in borg.model.modules
+	TEST_ASSERT_NOTNULL(projector, "The saboteur has no chameleon projector.")
+	projector.activate(borg)
+	TEST_ASSERT_NULL(borg.niko_standby_action, "The disguised borg retained the standby action.")
+	TEST_ASSERT(!borg.niko_standby_requested && !borg.niko_standby_step, "The projector left the old NiKO animation running.")
+	sleep(0.3 SECONDS)
+	TEST_ASSERT_EQUAL(borg.icon_state, projector.disguise, "A pending standby tick overwrote the disguise.")
+	projector.deactivate(borg)
+	action = borg.niko_standby_action
+	TEST_ASSERT_NOTNULL(action, "Removing camouflage failed to restore the NiKO action.")
+	TEST_ASSERT_EQUAL(borg.icon_state, "ninja_m", "Removing camouflage restored an interrupted kneel.")
+
+	TEST_ASSERT(action.Trigger(borg), "The restored action failed to start standby.")
+	TEST_ASSERT(wait_for_step(borg, 2, 9), "Replacing the chassis could not be exercised during descent.")
+	borg.model.transform_to(/obj/item/robot_model/security, forced = TRUE, transform = FALSE)
+	borg.update_icons()
+	sleep(0.3 SECONDS)
+	TEST_ASSERT_NULL(borg.niko_standby_action, "The replacement stock chassis inherited the NiKO button.")
+	TEST_ASSERT(!borg.niko_standby_requested && !borg.niko_standby_step, "A pending standby tick affected the new chassis.")
+	TEST_ASSERT_EQUAL(borg.icon_state, borg.model.cyborg_base_icon, "The replacement chassis kept a NiKO pose.")
