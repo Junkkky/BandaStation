@@ -5086,9 +5086,8 @@
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/trurl/supplypod/loading/three)
 "pg" = (
-/obj/machinery/atmospherics/components/unary/thermomachine/freezer/on{
-	dir = 1;
-	piping_layer = 2
+/obj/machinery/atmospherics/components/unary/thermomachine/freezer/on/layer2{
+	dir = 1
 	},
 /turf/open/floor/engine,
 /area/shuttle/overmap_ship/trurl/reactor)
