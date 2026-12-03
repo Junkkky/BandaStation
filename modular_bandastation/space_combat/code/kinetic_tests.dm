@@ -377,7 +377,8 @@
 	shot.direction_y = cos(heading)
 	var/heavy_burst = /obj/machinery/overmap_autocannon/heavy::burst_size
 	TEST_ASSERT(initial(shot.projectile_type.damage) > heavy_burst * /obj/projectile/bullet/overmap_kinetic/heavy::damage, "One capital shell must outdamage a full heavy burst.")
-	shield.receive_power(shield.power_demand(ship, 1), 1)
+	var/charge_seconds = (2 MINUTES) / (1 SECONDS)
+	shield.receive_power(shield.power_demand(ship, charge_seconds), charge_seconds)
 	// Enough to stop the first shell and absorb three quarters of the second.
 	shield.charge = 1680 KILO JOULES
 	TEST_ASSERT(ship.combat_shield_active(), "The real powered field must be raised before impact.")
