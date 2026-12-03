@@ -62,8 +62,8 @@
 		builtInCamera.c_tag = real_name
 		if(wires.is_cut(WIRE_CAMERA))
 			builtInCamera.camera_enabled = FALSE
-	update_icons()
 	. = ..()
+	update_icons()
 
 	LoadComponent(/datum/component/bloodysoles/bot)
 
@@ -125,6 +125,7 @@
 
 //If there's an MMI in the robot, have it ejected when the mob goes away. --NEO
 /mob/living/silicon/robot/Destroy()
+	reset_niko_standby()
 	if(connected_ai)
 		set_connected_ai(null)
 	if(shell)
@@ -310,20 +311,31 @@
 /mob/living/silicon/robot/update_icons()
 	cut_overlays()
 	SSvis_overlays.remove_vis_overlay(src, managed_vis_overlays)
+	if((niko_standby_requested || niko_standby_step) && !can_niko_standby())
+		reset_niko_standby()
+	sync_niko_standby_action()
 	icon_state = model.cyborg_base_icon
-	if(!IS_UNCONSCIOUS(src) && !IsStun() && !IsParalyzed() && !low_power_mode && !is_empty_shell()) //Not dead, not stunned, not an unpiloted AI shell.
+	var/light_key = model.special_light_key || icon_state
+	if(niko_standby_step)
+		icon_state = "[model.cyborg_base_icon]_kneel[niko_standby_step]"
+		light_key = (niko_standby_requested && !niko_standby_timer) ? "[model.cyborg_base_icon]_standby" : icon_state
+	if(eye_lights_enabled && !IS_UNCONSCIOUS(src) && !IsStun() && !IsParalyzed() && !low_power_mode && !is_empty_shell())
 		if(!eye_lights)
 			eye_lights = new()
 		if(lamp_enabled || lamp_doom)
-			eye_lights.icon_state = "[model.special_light_key ? "[model.special_light_key]" : "[model.cyborg_base_icon]"]_l"
-			set_light_range(max(MINIMUM_USEFUL_LIGHT_RANGE, lamp_intensity))
-			set_light_color(lamp_doom ? COLOR_RED : lamp_color) //Red for doomsday killborgs, borg's choice otherwise
+			eye_lights.icon_state = "[light_key]_l"
+			eye_lights.color = null
 			SET_PLANE_EXPLICIT(eye_lights, ABOVE_LIGHTING_PLANE, src) //glowy eyes
 		else
-			eye_lights.icon_state = "[model.special_light_key ? "[model.special_light_key]":"[model.cyborg_base_icon]"]_e"
+			eye_lights.icon_state = "[light_key]_e"
 			eye_lights.color = COLOR_WHITE
 			SET_PLANE_EXPLICIT(eye_lights, ABOVE_GAME_PLANE, src)
 		eye_lights.icon = icon
+		if(icon_exists(icon, eye_lights.icon_state))
+			add_overlay(eye_lights)
+			add_overlay(emissive_appearance(icon, eye_lights.icon_state, src))
+	else if(stat == DEAD && eye_lights?.icon_state == "[light_key]_e_r")
+		SET_PLANE_EXPLICIT(eye_lights, ABOVE_GAME_PLANE, src)
 		add_overlay(eye_lights)
 
 	var/obj/item/shield_module/shield_module = locate(/obj/item/shield_module) in src
@@ -333,12 +345,19 @@
 		cut_overlay(shield_module.shield_overlay)
 
 	if(opened)
+		var/cover_state
 		if(wiresexposed)
-			add_overlay("ov-opencover +w")
+			cover_state = "ov-opencover +w"
 		else if(cell)
-			add_overlay("ov-opencover +c")
+			cover_state = "ov-opencover +c"
 		else
-			add_overlay("ov-opencover -c")
+			cover_state = "ov-opencover -c"
+		if(niko_standby_step)
+			var/mutable_appearance/panel = mutable_appearance(icon, cover_state)
+			panel.pixel_z = -niko_standby_step
+			add_overlay(panel)
+		else
+			add_overlay(cover_state)
 
 	if(hat)
 		// AI EDIT START - Render cyborg hats using their head-slot state
@@ -359,7 +378,7 @@
 		var/list/offset = hat_offset[ISDIAGONALDIR(dir) ? dir2text(dir & (WEST|EAST)) : dir2text(dir)]
 		if(offset)
 			hat_overlay.pixel_w = offset[1]
-			hat_overlay.pixel_z = offset[2]
+			hat_overlay.pixel_z = offset[2] - niko_standby_step
 
 	add_overlay(hat_overlay)
 
@@ -370,15 +389,9 @@
 		update_worn_icons()
 
 /mob/living/silicon/robot/on_changed_z_level(turf/old_turf, turf/new_turf, same_z_layer, notify_contents)
-	if(same_z_layer || QDELING(src))
-		return ..()
-
-	if(eye_lights)
-		cut_overlay(eye_lights)
-		SET_PLANE_EXPLICIT(eye_lights, PLANE_TO_TRUE(eye_lights.plane), src)
-		add_overlay(eye_lights)
-
-	return ..()
+	. = ..()
+	if(!same_z_layer && !QDELING(src) && model)
+		update_icons()
 
 /mob/living/silicon/robot/proc/self_destruct(mob/user)
 	var/turf/groundzero = get_turf(src)
@@ -500,6 +513,29 @@
 	toggle_headlamp(TRUE)
 	to_chat(src, span_danger("Your headlamp is broken! You'll need a human to help replace it."))
 
+/// Switch the eye overlays independently of the light cast on nearby tiles.
+/mob/living/silicon/robot/proc/toggle_eye_lights(forced_state)
+	if(isnull(forced_state))
+		forced_state = !eye_lights_enabled
+	if(forced_state == eye_lights_enabled)
+		return eye_lights_enabled
+	if(!forced_state && lamp_doom)
+		to_chat(src, span_warning("Принудительная подсветка активна. Отключение заблокировано."))
+		return eye_lights_enabled
+
+	if(!forced_state && lamp_enabled)
+		if(!COOLDOWN_FINISHED(src, disabled_time))
+			to_chat(src, span_warning("Помехи мешают отключить подсветку глаз."))
+			return eye_lights_enabled
+		eye_lights_enabled = FALSE
+		toggle_headlamp(turn_off = TRUE)
+		to_chat(src, span_notice("Подсветка глаз и фонарь выключены."))
+	else
+		eye_lights_enabled = forced_state
+		update_icons()
+		to_chat(src, span_notice("Подсветка глаз [eye_lights_enabled ? "включена" : "выключена"]."))
+	return eye_lights_enabled
+
 /**
  * Handles headlamp toggling, disabling, and color setting.
  *
@@ -514,8 +550,12 @@
  * * arg2 - update_color, if enabled, will adjust the behavior of the proc to change the color of the light if it is already on.
  */
 /mob/living/silicon/robot/proc/toggle_headlamp(turn_off = FALSE, update_color = FALSE)
+	if(lamp_doom)
+		eye_lights_enabled = TRUE
 	//if both lamp is enabled AND the update_color flag is on, keep the lamp on. Otherwise, if anything listed is true, disable the lamp.
 	if(!COOLDOWN_FINISHED(src, disabled_time))
+		if(lamp_doom || low_power_mode)
+			update_icons()
 		balloon_alert(src, "disrupted!")
 		return FALSE
 
@@ -532,6 +572,7 @@
 	set_light_color(lamp_doom ? COLOR_RED : lamp_color) //Red for doomsday killborgs, borg's choice otherwise
 	set_light_on(TRUE)
 	lamp_enabled = TRUE
+	eye_lights_enabled = TRUE
 	hud_used?.screen_objects[HUD_CYBORG_LAMP]?.update_appearance()
 	update_icons()
 
@@ -730,6 +771,9 @@
 		add_traits(model.model_traits, MODEL_TRAIT)
 
 	hat_offset = model.hat_offset
+	if(niko_standby_action || has_niko_chassis())
+		reset_niko_standby()
+		update_icons()
 	INVOKE_ASYNC(src, PROC_REF(updatename))
 
 /mob/living/silicon/robot/proc/place_on_head(obj/item/new_hat)
