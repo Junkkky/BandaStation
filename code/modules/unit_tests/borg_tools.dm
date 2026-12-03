@@ -47,8 +47,10 @@
 	if(isnull(expected_suffix))
 		TEST_ASSERT_EQUAL(length(planes), 0, "Hidden eyes left a visor or an emissive mask.")
 		return
-	var/eye_plane = expected_suffix == "_l" ? ABOVE_LIGHTING_PLANE : ABOVE_GAME_PLANE
-	TEST_ASSERT(MUTATE_PLANE(eye_plane, borg) in planes, "The visor is on the wrong plane.")
+	var/eye_plane = FLOAT_PLANE
+	if(!borg.has_niko_chassis() || expected_suffix == "_e_r")
+		eye_plane = MUTATE_PLANE(expected_suffix == "_l" ? ABOVE_LIGHTING_PLANE : ABOVE_GAME_PLANE, borg)
+	TEST_ASSERT(eye_plane in planes, "The visor is on the wrong plane.")
 	if(expected_suffix != "_e_r")
 		TEST_ASSERT_EQUAL(length(planes), 2, "Expected both a visor and an emissive mask for [light_key][expected_suffix].")
 		TEST_ASSERT(MUTATE_PLANE(EMISSIVE_PLANE, borg) in planes, "The emissive mask is on the wrong plane.")
@@ -269,6 +271,17 @@
 		sleep(world.tick_lag)
 	return borg.niko_standby_step >= minimum && borg.niko_standby_step <= maximum
 
+/// Check the same signal that handles the pilot's directional input before a step or thruster pulse.
+/datum/unit_test/niko_standby/proc/pilot_step_blocked(mob/living/silicon/robot/borg)
+	return SEND_SIGNAL(borg, COMSIG_MOB_CLIENT_PRE_LIVING_MOVE, get_step(borg, NORTH), NORTH) & COMSIG_MOB_CLIENT_BLOCK_PRE_LIVING_MOVE
+
+/// An unpowered borg can still have a cached eye appearance. Only its installed overlays are visible.
+/datum/unit_test/niko_standby/proc/visible_optics(mob/living/silicon/robot/borg)
+	for(var/mutable_appearance/overlay as anything in borg.overlays)
+		if(findtext(overlay.icon_state, "ninja_m") == 1)
+			return overlay.icon_state
+	return null
+
 /datum/unit_test/niko_standby/Run()
 	var/mob/living/silicon/robot/borg = allocate(__IMPLIED_TYPE__, run_loc_floor_bottom_left)
 	var/datum/client_interface/pilot = allocate(/datum/client_interface)
@@ -290,6 +303,8 @@
 	TEST_ASSERT(action in borg.actions, "The standby action was not granted to the borg.")
 	borg.place_on_head(allocate(/obj/item/clothing/head/beret))
 	TEST_ASSERT(action.Trigger(borg), "The standby button failed to start the descent.")
+	TEST_ASSERT(!(borg.mobility_flags & MOBILITY_MOVE), "The resting borg still has voluntary mobility.")
+	TEST_ASSERT(pilot_step_blocked(borg), "A pilot could move before the first kneeling frame.")
 	TEST_ASSERT(wait_for_step(borg, 2, 9), "The descent never reached an intermediate pose.")
 	var/step_before_turn = borg.niko_standby_step
 	borg.opened = TRUE
@@ -314,6 +329,14 @@
 	UNTIL(borg.eye_lights?.icon_state == "ninja_m_standby_e" || world.time >= deadline)
 	TEST_ASSERT_EQUAL(borg.niko_standby_step, 10, "The visor went dark before the borg reached the ground.")
 	TEST_ASSERT_EQUAL(borg.eye_lights?.icon_state, "ninja_m_standby_e", "The visor did not go dark after landing.")
+	TEST_ASSERT(pilot_step_blocked(borg), "A seated pilot could take a step.")
+	TEST_ASSERT(SEND_SIGNAL(borg, COMSIG_LADDER_TRAVEL) & LADDER_TRAVEL_BLOCK, "A seated pilot could climb a ladder.")
+	TEST_ASSERT(SEND_SIGNAL(borg, COMSIG_KB_MOVEMENT_ZLEVEL_MOVEUP_DOWN) & COMSIG_KB_ACTIVATED, "A seated pilot could move up a level.")
+	TEST_ASSERT(SEND_SIGNAL(borg, COMSIG_KB_MOVEMENT_ZLEVEL_MOVEDOWN_DOWN) & COMSIG_KB_ACTIVATED, "A seated pilot could move down a level.")
+	var/turf/destination = get_step(run_loc_floor_bottom_left, NORTH)
+	borg.forceMove(destination)
+	TEST_ASSERT_EQUAL(borg.loc, destination, "External movement could not relocate the seated borg.")
+	TEST_ASSERT(borg.niko_standby_requested && borg.niko_standby_step == 10, "External movement woke the seated borg.")
 	borg.toggle_eye_lights(FALSE)
 	borg.toggle_headlamp()
 	TEST_ASSERT(borg.eye_lights_enabled && borg.niko_standby_step == 10, "Restoring the headlamp woke the kneeling NiKO.")
@@ -321,24 +344,50 @@
 	borg.toggle_headlamp(TRUE)
 	TEST_ASSERT_EQUAL(borg.eye_lights?.icon_state, "ninja_m_standby_e", "Turning off the lamp lit the visor or woke the borg.")
 
-	TEST_ASSERT(action.Trigger(borg), "The standby button failed to start the ascent.")
+	var/mob/living/carbon/human/consistent/technician = allocate(__IMPLIED_TYPE__, run_loc_floor_bottom_left)
+	var/obj/item/stock_parts/power_store/cell = borg.cell
+	borg.opened = TRUE
+	borg.attack_hand(technician, list())
+	TEST_ASSERT_NULL(borg.cell, "The technician did not remove the cell through the open cover.")
+	TEST_ASSERT_EQUAL(technician.get_active_held_item(), cell, "The removed cell did not reach the technician's hand.")
+	TEST_ASSERT(borg.niko_standby_requested && borg.icon_state == "ninja_m_kneel10", "Removing the cell woke the seated borg.")
+	TEST_ASSERT_NULL(visible_optics(borg), "Removing the cell left the eye overlay visible.")
+	borg.handle_robot_cell(SSMOBS_DT)
+	TEST_ASSERT_EQUAL(borg.item_interaction(technician, cell, list()), ITEM_INTERACT_SUCCESS, "The technician could not reinstall the cell.")
+	TEST_ASSERT_EQUAL(borg.cell, cell, "The reinstalled cell was not connected.")
+	borg.handle_robot_cell(SSMOBS_DT)
+	TEST_ASSERT(borg.niko_standby_requested && borg.icon_state == "ninja_m_kneel10", "Reinstalling a charged cell woke the seated borg.")
+	TEST_ASSERT_EQUAL(visible_optics(borg), "ninja_m_standby_e", "Restoring power did not restore the seated optics with their visor dark.")
+	borg.opened = FALSE
+
+	cell.use(cell.charge, force = TRUE)
+	borg.handle_robot_cell(SSMOBS_DT)
+	TEST_ASSERT(borg.low_power_mode && borg.niko_standby_requested && borg.icon_state == "ninja_m_kneel10", "A depleted cell cleared the standby request or pose.")
+	TEST_ASSERT_NULL(visible_optics(borg), "A depleted cell left the eye overlay visible.")
+	borg.toggle_resting()
+	TEST_ASSERT(!borg.niko_standby_requested, "The REST key could not leave standby without power.")
 	TEST_ASSERT(wait_for_step(borg, 2, 9), "Waking from standby skipped the rise.")
+	TEST_ASSERT(pilot_step_blocked(borg), "A pilot could walk during the rise.")
 	TEST_ASSERT(wait_for_step(borg, 0, 0), "The wake animation did not finish.")
+	TEST_ASSERT(!pilot_step_blocked(borg), "The pilot's movement stayed blocked after the rise.")
+	TEST_ASSERT(borg.mobility_flags & MOBILITY_MOVE, "Completing the rise did not restore voluntary mobility.")
 	TEST_ASSERT_EQUAL(borg.icon_state, "ninja_m", "Waking on the spot did not restore the standing chassis.")
-	TEST_ASSERT_EQUAL(borg.eye_lights?.icon_state, "ninja_m_e", "Waking on the spot did not restore the working visor.")
+	TEST_ASSERT_NULL(visible_optics(borg), "Waking without power relit the working visor.")
+	TEST_ASSERT(!action.Trigger(borg), "An unpowered borg could start another descent.")
+	cell.give(cell.maxcharge)
+	borg.handle_robot_cell(SSMOBS_DT)
+	TEST_ASSERT_EQUAL(visible_optics(borg), "ninja_m_e", "Recharging the standing borg did not relight its working visor.")
 	TEST_ASSERT_EQUAL(borg.hat_overlay?.pixel_z, borg.model.hat_offset["east"][2], "The standing borg's hat retained a kneeling offset.")
 
-	TEST_ASSERT(action.Trigger(borg), "The borg could not enter standby a second time.")
+	borg.toggle_resting()
+	TEST_ASSERT(borg.niko_standby_requested, "The REST key could not start standby after recharging.")
 	TEST_ASSERT(wait_for_step(borg, 3, 8), "The repeated descent skipped its intermediate poses.")
 	var/step_before_reversal = borg.niko_standby_step
 	TEST_ASSERT(action.Trigger(borg), "The action could not reverse a descent in progress.")
 	TEST_ASSERT(!borg.niko_standby_requested && borg.niko_standby_step > 0 && borg.niko_standby_step <= step_before_reversal, "Reversing the descent jumped to an endpoint.")
-	var/turf/destination = get_step(run_loc_floor_bottom_left, NORTH)
-	TEST_ASSERT(borg.Move(destination, NORTH), "The cosmetic pose blocked movement.")
-	TEST_ASSERT(!borg.niko_standby_requested && !borg.niko_standby_step, "A moving NiKO did not stand up immediately.")
-	TEST_ASSERT_EQUAL(borg.icon_state, "ninja_m", "The moving NiKO kept a kneeling sprite.")
+	TEST_ASSERT(wait_for_step(borg, 0, 0), "Reversing the descent did not finish the rise.")
 
-	TEST_ASSERT(action.Trigger(borg), "Moving prevented another standby request.")
+	TEST_ASSERT(action.Trigger(borg), "Completing a reversed descent prevented another standby request.")
 	TEST_ASSERT(wait_for_step(borg, 2, 9), "The second descent did not start.")
 	var/obj/item/borg_chameleon/projector = locate() in borg.model.modules
 	TEST_ASSERT_NOTNULL(projector, "The saboteur has no chameleon projector.")

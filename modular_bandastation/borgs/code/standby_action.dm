@@ -15,7 +15,7 @@
 
 /datum/action/niko_standby
 	name = "Перейти в режим ожидания"
-	desc = "Опуститься на колени и погасить глаза."
+	desc = "Опуститься на колени и погасить глаза. Чтобы снова двигаться, нажмите REST ещё раз."
 	button_icon = 'icons/hud/screen_midnight.dmi'
 	button_icon_state = "act_rest"
 	check_flags = AB_CHECK_CONSCIOUS | AB_CHECK_INCAPACITATED
@@ -45,4 +45,4 @@
 		return
 	name = new_name
 	desc = in_standby ? "Подняться и вернуться в рабочее положение." : initial(desc)
-	build_all_button_icons(UPDATE_BUTTON_NAME)
+	build_all_button_icons(UPDATE_BUTTON_NAME | UPDATE_BUTTON_STATUS)
