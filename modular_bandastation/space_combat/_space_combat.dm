@@ -29,6 +29,8 @@
 /// Idle power for regulator electronics and thrust readiness.
 #define OVERMAP_COMBAT_ENGINE_IDLE_LOAD 0.15
 #define OVERMAP_SHIP_SHIELD_HOLD_POWER (5 KILO WATTS)
+/// Maximum power stored as charge after sustaining the field.
+#define OVERMAP_SHIP_SHIELD_RECHARGE_POWER (8 KILO WATTS)
 #define OVERMAP_SHIP_SHIELD_CAPACITY (2000 KILO JOULES)
 #define OVERMAP_SHIP_SHIELD_START_CHARGE (500 KILO JOULES)
 #define OVERMAP_SHIP_SHIELD_KINETIC_IMPACT (45 KILO JOULES)

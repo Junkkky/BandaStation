@@ -72,12 +72,25 @@
 /datum/unit_test/overmap_standard_dock/radar
 	standalone_fixture_berth = TRUE
 
+/// A combat power grant cannot recharge the shield beyond its rate or capacity.
+/datum/unit_test/overmap_standard_dock/shield_recharge/Run()
+	var/obj/machinery/overmap_ship_shield/shield = allocate(__IMPLIED_TYPE__, get_turf(ship))
+	shield.set_machine_stat(shield.machine_stat & ~NOPOWER)
+	TEST_ASSERT_EQUAL(shield.power_demand(ship, 2), 26 KILO JOULES, "The shield must request only upkeep and capped recharge over two seconds")
+	shield.receive_power(shield.power_demand(ship, 2), 2)
+	TEST_ASSERT_EQUAL(shield.charge, 16 KILO JOULES, "A full grant must add at most 8 kJ per second")
+	shield.receive_power(9 KILO JOULES, 1)
+	TEST_ASSERT_EQUAL(shield.charge, 20 KILO JOULES, "A partial grant must only recharge with the energy left after upkeep")
+	shield.charge = 1998 KILO JOULES
+	TEST_ASSERT_EQUAL(shield.power_demand(ship, 1), 7 KILO JOULES, "The shield must only request the remaining deficit and upkeep when nearly full")
+
 /// The field must stop intercepting hits when damaged and work again on a replacement.
 /datum/unit_test/overmap_standard_dock/shield_replacement/Run()
 	var/turf/install_tile = get_turf(ship)
+	var/charge_seconds = (2 MINUTES) / (1 SECONDS)
 	var/obj/machinery/overmap_ship_shield/shield = allocate(/obj/machinery/overmap_ship_shield, install_tile)
 	shield.set_machine_stat(shield.machine_stat & ~NOPOWER)
-	shield.receive_power(shield.power_demand(ship, 1), 1)
+	shield.receive_power(shield.power_demand(ship, charge_seconds), charge_seconds)
 	TEST_ASSERT(shield.raised, "The installed generator must project a powered field")
 	shield.take_damage(shield.max_integrity * 0.6, sound_effect = FALSE)
 	TEST_ASSERT(shield.machine_stat & BROKEN, "A damaged generator must fail before destruction")
@@ -86,7 +99,7 @@
 	TEST_ASSERT(!ship.combat_shield_ref, "Removing the old generator must free the equipment slot")
 	var/obj/machinery/overmap_ship_shield/replacement = allocate(/obj/machinery/overmap_ship_shield, install_tile)
 	replacement.set_machine_stat(replacement.machine_stat & ~NOPOWER)
-	replacement.receive_power(replacement.power_demand(ship, 1), 1)
+	replacement.receive_power(replacement.power_demand(ship, charge_seconds), charge_seconds)
 	TEST_ASSERT(replacement.raised, "The replacement must attach and project a field")
 
 

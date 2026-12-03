@@ -83,7 +83,8 @@
 /obj/machinery/overmap_ship_shield/proc/power_demand(obj/docking_port/mobile/overmap_ship/ship, seconds_per_tick)
 	if(!can_project(ship))
 		return 0
-	return OVERMAP_SHIP_SHIELD_HOLD_POWER * seconds_per_tick + OVERMAP_SHIP_SHIELD_CAPACITY - charge
+	var/recharge = min(OVERMAP_SHIP_SHIELD_RECHARGE_POWER * seconds_per_tick, OVERMAP_SHIP_SHIELD_CAPACITY - charge)
+	return OVERMAP_SHIP_SHIELD_HOLD_POWER * seconds_per_tick + recharge
 
 /obj/machinery/overmap_ship_shield/proc/receive_power(joules, seconds_per_tick)
 	var/obj/docking_port/mobile/overmap_ship/ship = vessel_ref?.resolve()
