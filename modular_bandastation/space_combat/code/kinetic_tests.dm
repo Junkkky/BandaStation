@@ -265,3 +265,158 @@
 			shell_visible = TRUE
 			break
 	TEST_ASSERT(shell_visible, "Loading from a cassette must animate a single round moving from the gunner to the tray.")
+
+/// A physical shell can be withdrawn mid-stroke. Only a complete feed may arm the mounted gun.
+/datum/unit_test/overmap_docking/capital_artillery/Run()
+	ship.width = 8
+	var/turf/pad_tile = get_step(ship, NORTH)
+	var/turf/tile = pad_tile
+	for(var/index in 1 to 8)
+		tile = tile.ChangeTurf(index == 3 ? /turf/closed/wall : /turf/open/floor/plating)
+		tile.change_area(get_area(tile), hull_area)
+		tile = get_step(tile, EAST)
+	var/turf/muzzle = tile.ChangeTurf(/turf/open/space)
+	// Seal the loading room. The reserved exterior otherwise vents the loose round off the tray.
+	get_step(pad_tile, WEST).ChangeTurf(/turf/closed/wall)
+	for(var/turf/inside as anything in list(pad_tile, get_step(pad_tile, EAST)))
+		get_step(inside, NORTH).ChangeTurf(/turf/closed/wall)
+		get_step(inside, SOUTH).ChangeTurf(/turf/closed/wall)
+	var/obj/machinery/overmap_artillery_tray/tray = allocate(__IMPLIED_TYPE__, pad_tile)
+	tray.setDir(EAST)
+	var/obj/machinery/overmap_autocannon_loader/capital/loader = allocate(__IMPLIED_TYPE__, get_step(tray, EAST))
+	loader.setDir(EAST)
+	var/turf/wall = get_step(loader, EAST)
+	var/obj/machinery/overmap_autocannon/heavy/capital/gun = allocate(__IMPLIED_TYPE__, get_step(wall, EAST))
+	gun.setDir(EAST)
+	gun.connect_to_shuttle(TRUE, ship)
+	tile = get_step(gun, EAST)
+	for(var/section_type in list(/obj/structure/overmap_autocannon_barrel/capital, /obj/structure/overmap_autocannon_barrel/capital/jacket, /obj/structure/overmap_autocannon_barrel/capital/chase))
+		var/obj/structure/overmap_autocannon_barrel/capital/section = allocate(section_type, tile)
+		section.setDir(EAST)
+		tile = get_step(tile, EAST)
+	var/obj/structure/overmap_autocannon_barrel/capital/muzzle/tip = allocate(__IMPLIED_TYPE__, tile)
+	tip.setDir(EAST)
+	TEST_ASSERT_EQUAL(gun.firing_muzzle(), muzzle, "A complete five-tile assembly must fire from its tip.")
+	TEST_ASSERT_EQUAL(loader.mounted_gun(), gun, "The interior loader must link through its supporting wall.")
+	var/mob/living/carbon/human/gunner = allocate(/mob/living/carbon/human/consistent, pad_tile)
+	var/obj/structure/overmap_artillery_shell/shell = allocate(__IMPLIED_TYPE__, loader.loc)
+	gunner.start_pulling(shell)
+	tray.attack_hand(gunner, list())
+	TEST_ASSERT_EQUAL(shell.loc, pad_tile, "Clicking the tray while pulling must roll the shell into place.")
+	gunner.stop_pulling()
+	var/deadline = world.time + 10 SECONDS
+	UNTIL(loader.reserve_shells || world.time >= deadline)
+	TEST_ASSERT(loader.reserve_shells && !gun.shells, "Entering the tray must begin a visible stroke before charging the gun.")
+	var/atom/movable/flick_visual/hatch = loader.shutters
+	TEST_ASSERT(hatch && (hatch in loader.vis_contents), "The lift must display its shutters above the incoming round.")
+	var/datum/sound_token/motor = loader.lift_sound
+	TEST_ASSERT(!QDELETED(motor) && motor.source == loader, "The hydraulic sound must originate at the active lift.")
+	shell.forceMove(loader.loc)
+	TEST_ASSERT(QDELETED(motor), "Withdrawing a round must stop the previous motor sound before another stroke.")
+	TEST_ASSERT(!loader.reserve_shells && !gun.shells, "Withdrawing a shell must cancel the stroke immediately.")
+	TEST_ASSERT(!loader.shutters && !(hatch in loader.vis_contents), "An interrupted cycle must release the shutters before another round enters.")
+	TEST_ASSERT(shell.pixel_x == shell.base_pixel_x && shell.pixel_y == shell.base_pixel_y && shell.transform.a == 1, "An interrupted shell must return to its original position and scale.")
+	shell.forceMove(pad_tile)
+	deadline = world.time + 12 SECONDS
+	UNTIL(gun.shells || world.time >= deadline)
+	TEST_ASSERT(gun.shells == 1 && QDELETED(shell), "Exactly one physical shell must become a single ready shot.")
+	TEST_ASSERT_NULL(loader.lift_sound, "A completed stroke must release the motor sound when the shell locks in.")
+	ship.combat_power_managed = TRUE
+	gun.capacitor_charge = gun.energy_per_shot
+	var/obj/machinery/computer/overmap_weapon_console/controls = allocate(__IMPLIED_TYPE__, pad_tile)
+	controls.connect_to_shuttle(TRUE, ship)
+	var/heading = gun.firing_heading(navigation)
+	var/cx = navigation.motion.sector_x
+	var/cy = navigation.motion.sector_y
+	TEST_ASSERT_NULL(gun.aim_at(navigation, cx + 500 * sin(heading + 16), cy + 500 * cos(heading + 16)), "A target outside the 30-degree sector must be rejected.")
+	TEST_ASSERT_NULL(gun.aim_at(navigation, cx + 521 * sin(heading), cy + 521 * cos(heading)), "The gun must reject an aim point beyond 520 metres.")
+	var/aim_x = cx + 500 * sin(heading + 14)
+	var/aim_y = cy + 500 * cos(heading + 14)
+	TEST_ASSERT(gun.start_burst(controls, gunner, navigation, aim_x, aim_y), "A loaded gun must fire at 500 metres inside the narrow sector.")
+	var/obj/effect/projectile/muzzle/capital/flash = locate() in muzzle
+	TEST_ASSERT(flash && flash.pixel_x == -80 && flash.pixel_y == -64, "The capital flash must originate at the lip of the east-facing gun.")
+	TEST_ASSERT(!gun.start_burst(controls, gunner, navigation, aim_x, aim_y) && !gun.shells && !isnull(gun.last_shot_time), "Two requests must produce only the one loaded shot.")
+	tip.setDir(WEST)
+	TEST_ASSERT_NULL(gun.firing_muzzle(), "A reversed muzzle section must disable firing.")
+	tip.setDir(EAST)
+	wall.ChangeTurf(/turf/open/floor/plating)
+	TEST_ASSERT(!gun.is_mounted(ship) && !loader.mounted_gun(), "Losing the supporting wall must disconnect the mount and feed.")
+
+/// One full interception, then a depleted field and a second hit on the same exposed hull section.
+/datum/unit_test/overmap_docking/power/capital_impact/Run()
+	var/turf/mount = get_turf(ship)
+	var/obj/structure/cable/wire = allocate(/obj/structure/cable, mount)
+	wire.propagate_if_no_network()
+	var/obj/machinery/power/rtg/abductor/generator = allocate(__IMPLIED_TYPE__, mount)
+	var/obj/machinery/power/apc/apc = allocate(/obj/machinery/power/apc, mount)
+	apc.make_terminal()
+	apc.connect_to_network()
+	apc.cell = allocate(/obj/item/stock_parts/power_store/battery/upgraded, apc)
+	apc.set_machine_stat(apc.machine_stat & ~MAINT)
+	apc.toggle_breaker()
+	generator.process(2)
+	wire.powernet.reset()
+	var/obj/machinery/overmap_combat_power/bus = allocate(__IMPLIED_TYPE__, mount)
+	bus.connect_to_shuttle(FALSE, ship)
+	var/obj/machinery/overmap_ship_shield/shield = allocate(__IMPLIED_TYPE__, mount)
+	shield.connect_to_shuttle(FALSE, ship)
+	shield.set_machine_stat(shield.machine_stat & ~NOPOWER)
+	bus.set_machine_stat(bus.machine_stat & ~NOPOWER)
+
+	var/turf/center = get_step(ship, NORTHEAST).ChangeTurf(/turf/closed/wall)
+	var/turf/adjoining = get_step(center, SOUTH).ChangeTurf(/turf/closed/wall)
+	var/turf/foreign = get_step(center, NORTH).ChangeTurf(/turf/closed/wall)
+	foreign.change_area(get_area(foreign), exterior)
+	// Reserve a clear entry corridor just beyond the eastern side of the hull.
+	get_step(center, EAST).ChangeTurf(/turf/open/space)
+	get_step(get_step(center, EAST), EAST).ChangeTurf(/turf/open/space)
+	var/datum/overmap/kinetic_shot/shot = allocate(__IMPLIED_TYPE__)
+	shot.projectile_type = /obj/machinery/overmap_autocannon/heavy/capital::projectile_type
+	var/heading = 270 + navigation.motion.heading - dir2angle(ship.preferred_direction)
+	shot.direction_x = sin(heading)
+	shot.direction_y = cos(heading)
+	var/heavy_burst = /obj/machinery/overmap_autocannon/heavy::burst_size
+	TEST_ASSERT(initial(shot.projectile_type.damage) > heavy_burst * /obj/projectile/bullet/overmap_kinetic/heavy::damage, "One capital shell must outdamage a full heavy burst.")
+	shield.receive_power(shield.power_demand(ship, 1), 1)
+	// Enough to stop the first shell and absorb three quarters of the second.
+	shield.charge = 1680 KILO JOULES
+	TEST_ASSERT(ship.combat_shield_active(), "The real powered field must be raised before impact.")
+	shot.apply_impact(navigation.sector, navigation, null, null, 0, 0)
+	TEST_ASSERT_EQUAL(shield.charge, 720 KILO JOULES, "One intercepted capital shell must drain 960 kJ.")
+	TEST_ASSERT(iswallturf(center) && !center.GetComponent(/datum/component/torn_wall), "The shield must protect the fresh wall.")
+	shot.apply_impact(navigation.sector, navigation, null, null, 0, 0)
+	var/deadline = world.time + 3 SECONDS
+	UNTIL(center.GetComponent(/datum/component/torn_wall) || world.time >= deadline)
+	TEST_ASSERT(!shield.raised && iswallturf(center) && center.GetComponent(/datum/component/torn_wall), "The remaining field must reduce the next hit to a repairable tear.")
+	TEST_ASSERT(!adjoining.GetComponent(/datum/component/torn_wall) && iswallturf(adjoining), "A stopped breach must leave the adjoining panel intact.")
+	shot.apply_impact(navigation.sector, navigation, null, null, 0, 0)
+	deadline = world.time + 3 SECONDS
+	UNTIL(!iswallturf(adjoining) || world.time >= deadline)
+	TEST_ASSERT(!iswallturf(center) && !iswallturf(adjoining), "An unshielded hit must breach the struck wall and the fresh adjacent panel.")
+	TEST_ASSERT(iswallturf(foreign) && !foreign.GetComponent(/datum/component/torn_wall), "Damage must stop at the edge of the target's hull area.")
+
+/// Strike shipboard equipment and check the footprint as well as native wall and machinery damage.
+/datum/unit_test/overmap_docking/capital_blast/Run()
+	ship.width = 14
+	ship.height = 7
+	var/turf/center = locate(ship.x + 5, ship.y + 3, ship.z)
+	var/turf/outside = locate(center.x + 7, center.y, center.z)
+	for(var/turf/tile as anything in block(get_step(center, SOUTHWEST), outside))
+		tile = tile.ChangeTurf(/turf/open/floor/plating)
+		tile.change_area(get_area(tile), hull_area)
+	var/turf/diagonal = get_step(center, SOUTHEAST).ChangeTurf(/turf/closed/wall)
+	var/turf/core_edge = locate(center.x + 2, center.y, center.z)
+	var/turf/heavy_edge = locate(center.x + 4, center.y, center.z)
+	var/turf/light_edge = locate(center.x + 6, center.y, center.z)
+	var/turf/foreign = get_step(center, NORTH).ChangeTurf(/turf/closed/wall)
+	var/obj/machinery/overmap_artillery_tray/target = allocate(__IMPLIED_TYPE__, center)
+	var/obj/machinery/overmap_artillery_tray/equipment = allocate(__IMPLIED_TYPE__, core_edge)
+	var/obj/projectile/bullet/overmap_kinetic/heavy/capital/round = allocate(__IMPLIED_TYPE__, center)
+	round.target_hull_ref = WEAKREF(ship)
+	target.bullet_act(round)
+	TEST_ASSERT((core_edge in SSexplosions.highturf) && (diagonal in SSexplosions.highturf), "The two-tile core must include diagonal hull and installed equipment.")
+	TEST_ASSERT((heavy_edge in SSexplosions.medturf) && (light_edge in SSexplosions.lowturf), "An unshielded impact must reach four tiles at heavy severity and six at light severity.")
+	TEST_ASSERT(!(outside in SSexplosions.lowturf) && !(foreign in SSexplosions.highturf), "The blast must stop at its radius and at the edge of the target area.")
+	var/deadline = world.time + 5 SECONDS
+	UNTIL((QDELETED(equipment) && !iswallturf(diagonal)) || world.time >= deadline)
+	TEST_ASSERT(QDELETED(equipment) && !iswallturf(diagonal) && iswallturf(foreign), "The actual explosion must remove nearby equipment and the diagonal hull panel within the target.")
