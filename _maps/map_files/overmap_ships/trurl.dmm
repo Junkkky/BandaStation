@@ -326,7 +326,7 @@
 	color = "#6d6e73";
 	dir = 1
 	},
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "aT" = (
 /obj/effect/turf_decal/stripes/line,
 /turf/open/floor/mineral/plastitanium/pod,
@@ -396,7 +396,7 @@
 "bf" = (
 /obj/structure/cable/layer1,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "bg" = (
 /obj/machinery/computer/security{
 	dir = 1
@@ -494,15 +494,17 @@
 /turf/open/floor/engine/airless,
 /area/shuttle/overmap_ship/trurl/exterior)
 "bx" = (
-/obj/machinery/atmospherics/components/unary/vent_pump/on/layer4{
-	dir = 8
-	},
 /obj/effect/turf_decal/stripes/line{
 	dir = 5
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/dark/visible/layer4,
+/obj/machinery/atmospherics/pipe/heat_exchanging/manifold/layer2{
+	dir = 1;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "by" = (
 /obj/machinery/duct,
 /turf/open/floor/iron/dark,
@@ -1418,8 +1420,13 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 2
 	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 8;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "ey" = (
 /obj/machinery/computer/camera_advanced{
 	dir = 4
@@ -2180,7 +2187,7 @@
 	charges = 2
 	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "gU" = (
 /obj/structure/statue/dummy/srt,
 /turf/open/floor/iron/dark/textured_half,
@@ -3143,7 +3150,7 @@
 	color = "#6d6e73";
 	dir = 1
 	},
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "jy" = (
 /obj/structure/railing/platform{
 	dir = 8
@@ -3734,8 +3741,13 @@
 	dir = 1
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 8
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "lp" = (
 /obj/item/kirbyplants/organic/plant21,
 /obj/effect/turf_decal/siding/dark,
@@ -4177,8 +4189,13 @@
 	dir = 4
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/dark/visible/layer4,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 1
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "mD" = (
 /obj/structure/lattice/catwalk,
 /obj/structure/marker_beacon/jade,
@@ -4813,8 +4830,13 @@
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible,
 /obj/structure/cable/layer1,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 8
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "oC" = (
 /obj/machinery/computer/bank_machine,
 /obj/effect/turf_decal/tile/dark/fourcorners{
@@ -5255,8 +5277,13 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 1
 	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 8
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "pQ" = (
 /obj/structure/chair/comfy/corp{
 	dir = 1
@@ -5834,7 +5861,7 @@
 "rA" = (
 /obj/machinery/portable_atmospherics/canister/tritium,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "rC" = (
 /turf/open/floor/glass/reinforced,
 /area/shuttle/overmap_ship/trurl/cabin/captain)
@@ -5918,7 +5945,7 @@
 /obj/structure/cable/layer1,
 /obj/effect/turf_decal/stripes/full,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "rO" = (
 /obj/effect/spawner/structure/window/reinforced/indestructible,
 /obj/machinery/door/poddoor/preopen{
@@ -6382,7 +6409,7 @@
 "tc" = (
 /obj/effect/turf_decal/stripes/full,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "tg" = (
 /obj/structure/closet/cabinet,
 /obj/effect/turf_decal/siding/wood{
@@ -6463,7 +6490,7 @@
 "tv" = (
 /obj/machinery/airalarm/directional/north,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "tx" = (
 /obj/effect/turf_decal/line/blue/anticorner,
 /obj/effect/turf_decal/line/blue{
@@ -7352,8 +7379,9 @@
 /area/shuttle/overmap_ship/trurl/armory)
 "wl" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/dark/visible/layer4,
+/obj/effect/spawner/structure/window/reinforced/plasma,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "wm" = (
 /obj/structure/table/wood{
 	color = "#996633"
@@ -7774,8 +7802,13 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
 	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	pipe_color = "#00FFFF";
+	color = "#00FFFF";
+	dir = 1
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "xs" = (
 /obj/structure/table/wood,
 /obj/structure/sign/flag/nanotrasen/directional/west,
@@ -8069,7 +8102,7 @@
 	dir = 1
 	},
 /turf/closed/indestructible/riveted,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "yD" = (
 /obj/structure/railing/platform/corner{
 	dir = 4
@@ -8651,13 +8684,11 @@
 /turf/open/floor/wood/large,
 /area/shuttle/overmap_ship/trurl/bar)
 "Ar" = (
-/obj/machinery/atmospherics/components/binary/overmap_fusion_core{
-	pixel_y = -24
-	},
+/obj/machinery/atmospherics/components/binary/overmap_fusion_core,
 /obj/structure/cable/layer1,
 /obj/effect/turf_decal/stripes/full,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "As" = (
 /obj/structure/table/reinforced/rglass,
 /obj/effect/spawner/random/special_lighter,
@@ -10119,8 +10150,13 @@
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible,
 /obj/structure/cable/layer1,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 6;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "EM" = (
 /obj/effect/turf_decal/line/dark_blue{
 	dir = 4
@@ -11473,9 +11509,8 @@
 	cable_layer = 1
 	},
 /obj/structure/cable/layer1,
-/obj/structure/cable,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "Ix" = (
 /obj/effect/turf_decal/siding/wood{
 	dir = 1
@@ -11951,7 +11986,7 @@
 	color = "#6d6e73";
 	dir = 1
 	},
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "Kc" = (
 /obj/structure/table/wood/fancy/royalblack,
 /turf/open/floor/iron/dark/herringbone,
@@ -12171,7 +12206,7 @@
 	dir = 4
 	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "KH" = (
 /obj/structure/sign/directions/command/directional/south,
 /obj/effect/turf_decal/line/dark_blue/line/contrasted,
@@ -12489,7 +12524,7 @@
 	dir = 2
 	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "Lu" = (
 /obj/structure/chair/comfy/corp{
 	dir = 4
@@ -12575,8 +12610,13 @@
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/dark/visible/layer4,
 /obj/machinery/atmospherics/pipe/smart/manifold4w/dark/visible,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 8;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "LC" = (
 /obj/structure/railing/platform/corner{
 	dir = 4
@@ -12592,9 +12632,9 @@
 "LI" = (
 /obj/structure/cable,
 /obj/effect/turf_decal/stripes/full,
-/obj/machinery/power/smes/magical,
+/obj/machinery/power/smes/engineering,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "LJ" = (
 /obj/structure/table/wood/fancy/black,
 /obj/item/clipboard{
@@ -12813,8 +12853,13 @@
 	dir = 2
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/dark/visible/layer4,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 8;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "Ms" = (
 /obj/effect/turf_decal/board_number/six{
 	pixel_x = -1;
@@ -12842,8 +12887,13 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 10
 	},
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 5;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "Mv" = (
 /obj/machinery/door/poddoor/shutters/indestructible{
 	dir = 8;
@@ -12896,7 +12946,7 @@
 	color = "#6d6e73";
 	dir = 1
 	},
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "MG" = (
 /obj/structure/table/glass,
 /obj/item/folder/blue{
@@ -13810,7 +13860,7 @@
 "Pi" = (
 /obj/machinery/telecomms/allinone/ship,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "Pj" = (
 /obj/structure/flora/bush/grassy/style_random,
 /obj/structure/flora/bush/flowers_yw/style_random,
@@ -14766,8 +14816,13 @@
 	dir = 6
 	},
 /obj/machinery/atmospherics/pipe/smart/manifold4w/dark/visible/layer4,
+/obj/machinery/atmospherics/pipe/heat_exchanging/simple/layer2{
+	dir = 9;
+	color = "#00FFFF";
+	pipe_color = "#00FFFF"
+	},
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "SL" = (
 /obj/effect/turf_decal/siding/yellow{
 	dir = 1
@@ -14968,7 +15023,7 @@
 	},
 /obj/effect/turf_decal/stripes/full,
 /turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "Tz" = (
 /obj/machinery/atmospherics/pipe/smart/manifold/scrubbers/hidden/layer2,
 /obj/machinery/atmospherics/pipe/smart/manifold/supply/hidden/layer1,
@@ -17209,9 +17264,6 @@
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/trurl/supply)
 "ZG" = (
-/obj/machinery/computer/monitor{
-	dir = 8
-	},
 /obj/effect/turf_decal/tile/dark/fourcorners{
 	alpha = 50
 	},
@@ -17219,6 +17271,9 @@
 	dir = 4
 	},
 /obj/effect/turf_decal/tile/yellow{
+	dir = 8
+	},
+/obj/machinery/computer/overmap_combat_power_console{
 	dir = 8
 	},
 /turf/open/floor/iron/dark,
@@ -17301,6 +17356,93 @@
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/trurl/control)
+"ae" = (
+/turf/closed/indestructible/riveted,
+/area/shuttle/overmap_ship/trurl/reactor)
+"ao" = (
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"at" = (
+/obj/machinery/atmospherics/components/unary/thermomachine/freezer/on/layer2{
+	dir = 1
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"aw" = (
+/obj/machinery/power/apc/auto_name/directional/west,
+/obj/structure/cable,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"ax" = (
+/obj/structure/cable,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"aA" = (
+/obj/machinery/overmap_combat_power,
+/obj/structure/cable,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"aM" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/cyan/visible/layer2,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"aN" = (
+/obj/machinery/atmospherics/components/binary/pump/on/cyan/visible/layer2{
+	dir = 8
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"aQ" = (
+/obj/machinery/atmospherics/components/unary/portables_connector/layer2{
+	dir = 8;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/portable_atmospherics/canister/nitrogen,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"aR" = (
+/obj/machinery/overmap_ship_shield,
+/obj/structure/cable,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"aS" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible,
+/obj/structure/cable/layer1,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"aX" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible,
+/obj/structure/cable/layer1,
+/obj/machinery/door/airlock/highsecurity,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"aZ" = (
+/obj/machinery/door/airlock/highsecurity,
+/obj/machinery/atmospherics/pipe/heat_exchanging/junction/layer2{
+	dir = 8;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"ba" = (
+/obj/machinery/atmospherics/pipe/smart/simple/cyan/visible/layer2{
+	dir = 8
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"be" = (
+/obj/effect/spawner/structure/window/reinforced/plasma,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"bh" = (
+/obj/effect/spawner/structure/window/reinforced/indestructible,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/reactor)
+"bm" = (
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/reactor)
 
 (1,1,1) = {"
 Hh
@@ -25934,13 +26076,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Ym
-Ym
-Ym
-Ym
-Ym
-Ym
+ae
+ae
+ae
+ae
+ae
+ae
+ae
 Hh
 Hh
 Hh
@@ -26086,13 +26228,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
+ae
 rA
-Cu
-Cu
-Cu
-Cu
-Ym
+ao
+ao
+aw
+ao
+ae
 Hh
 Hh
 Hh
@@ -26238,13 +26380,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
+ae
 rA
-Cu
-Cu
-Cu
-Cu
-Ym
+ao
+ao
+ax
+ao
+ae
 Hh
 Hh
 Hh
@@ -26390,13 +26532,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
+ae
 rA
-Cu
-Cu
-Cu
-Cu
-Ym
+ao
+ao
+ax
+ao
+ae
 Hh
 Hh
 Hh
@@ -26542,13 +26684,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
+ae
 rA
-Cu
-Cu
-Cu
-Cu
-Ym
+aR
+ax
+aA
+ao
+ae
 Hh
 Hh
 Hh
@@ -26694,13 +26836,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+ae
+ao
+ao
+ao
+ax
+ao
+ae
 Hh
 Hh
 Hh
@@ -26846,13 +26988,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+ae
+ao
+ao
+ao
+ax
+ao
+ae
 Hh
 Hh
 Hh
@@ -26998,13 +27140,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
+ae
+ao
 Ty
 KG
 LI
-Cu
-Ym
+ao
+ae
 Hh
 Hh
 Hh
@@ -27150,13 +27292,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-CS
+ae
+ao
+aS
 bf
 Iw
-Cu
-Ym
+ao
+ae
 Hh
 Hh
 Hh
@@ -27302,14 +27444,14 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-CS
-Cu
-Cu
-Cu
-Ym
-Ym
+ae
+ao
+aS
+ao
+ao
+ao
+ae
+ae
 Hh
 Hh
 Hh
@@ -27451,17 +27593,17 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Ym
-aY
-Ym
-Cu
-CS
-Cu
-Cu
-Cu
-Cu
-Ym
+ae
+ae
+bh
+ae
+ao
+aS
+ao
+ao
+ao
+ao
+ae
 Hh
 Hh
 Hh
@@ -27603,17 +27745,17 @@ Hh
 Hh
 Hh
 Hh
-aY
-Vu
-Cu
-Cu
-Cu
-CS
-Cu
-Cu
-Cu
-Cu
-Ym
+bh
+bm
+ao
+ao
+be
+aX
+ae
+ae
+ae
+ae
+ae
 Hh
 Hh
 Hh
@@ -27755,17 +27897,17 @@ Hh
 Hh
 Hh
 Hh
-Ym
+ae
 Ka
 Ka
-Cu
-Cu
+ao
+be
 EL
 xr
 xr
 xr
 Mu
-Ym
+ae
 Hh
 Hh
 Hh
@@ -27907,17 +28049,17 @@ Hh
 Hh
 Hh
 Hh
-Ym
+ae
 jx
 jx
-Cu
-Cu
+ao
+be
 oB
 tc
 tc
 tc
 ex
-Ym
+ae
 Hh
 Hh
 Hh
@@ -28059,9 +28201,9 @@ Hh
 Hh
 Hh
 Hh
-aY
-Vu
-Cu
+bh
+bm
+ao
 Lt
 wl
 ll
@@ -28211,17 +28353,17 @@ Hh
 Hh
 Hh
 Hh
-Ym
+ae
 ME
 ME
-Cu
+ao
 wl
 pP
 tc
 tc
 tc
 Mr
-Ym
+ae
 Hh
 Hh
 Hh
@@ -28363,17 +28505,17 @@ Hh
 Hh
 Hh
 Hh
-Ym
+ae
 aP
 aP
-Cu
+ao
 wl
 bx
 mC
 mC
 mC
 SK
-Ym
+ae
 Hh
 Hh
 Hh
@@ -28515,17 +28657,17 @@ Hh
 Hh
 Hh
 Hh
-aY
-Vu
-Cu
-Cu
-Cu
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+bh
+bm
+ao
+ao
+be
+aZ
+ae
+ae
+ae
+ae
+ae
 Hh
 Hh
 Hh
@@ -28667,17 +28809,17 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Ym
-aY
-Ym
+ae
+ae
+bh
+ae
 tv
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+ba
+ao
+ao
+ao
+ao
+ae
 Hh
 Hh
 Hh
@@ -28822,14 +28964,14 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
-Ym
+ae
+ao
+aM
+aM
+aM
+at
+ae
+ae
 Hh
 Hh
 Hh
@@ -28974,13 +29116,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+ae
+ao
+ao
+ao
+aN
+ao
+ae
 Hh
 Hh
 Hh
@@ -29126,13 +29268,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+ae
+ao
+ao
+ao
+aQ
+ao
+ae
 Hh
 Hh
 Hh
@@ -29278,13 +29420,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+ae
+ao
+ao
+ao
+ao
+ao
+ae
 Hh
 Hh
 Hh
@@ -29430,13 +29572,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
+ae
+ao
 gT
-Cu
+ao
 Pi
-Cu
-Ym
+ao
+ae
 Hh
 Hh
 Hh
@@ -29582,13 +29724,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+ae
+ao
+ao
+ao
+ao
+ao
+ae
 Hh
 Hh
 Hh
@@ -29734,13 +29876,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+ae
+ao
+ao
+ao
+ao
+ao
+ae
 Hh
 Hh
 Hh
@@ -29886,13 +30028,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+ae
+ao
+ao
+ao
+ao
+ao
+ae
 Hh
 Hh
 Hh
@@ -30038,13 +30180,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Cu
-Cu
-Cu
-Cu
-Cu
-Ym
+ae
+ao
+ao
+ao
+ao
+ao
+ae
 Hh
 Hh
 Hh
@@ -30190,13 +30332,13 @@ Hh
 Hh
 Hh
 Hh
-Ym
-Ym
-Ym
-Ym
-Ym
-Ym
-Ym
+ae
+ae
+ae
+ae
+ae
+ae
+ae
 Hh
 Hh
 Hh
