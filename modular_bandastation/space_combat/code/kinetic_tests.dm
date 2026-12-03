@@ -277,9 +277,12 @@
 		tile = get_step(tile, EAST)
 	var/turf/muzzle = tile.ChangeTurf(/turf/open/space)
 	// Seal the loading room. The reserved exterior otherwise vents the loose round off the tray.
+	var/turf/crew_tile = get_step(pad_tile, NORTH).ChangeTurf(/turf/open/floor/plating)
 	get_step(pad_tile, WEST).ChangeTurf(/turf/closed/wall)
+	get_step(crew_tile, WEST).ChangeTurf(/turf/closed/wall)
+	get_step(crew_tile, NORTH).ChangeTurf(/turf/closed/wall)
+	get_step(crew_tile, EAST).ChangeTurf(/turf/closed/wall)
 	for(var/turf/inside as anything in list(pad_tile, get_step(pad_tile, EAST)))
-		get_step(inside, NORTH).ChangeTurf(/turf/closed/wall)
 		get_step(inside, SOUTH).ChangeTurf(/turf/closed/wall)
 	var/obj/machinery/overmap_artillery_tray/tray = allocate(__IMPLIED_TYPE__, pad_tile)
 	tray.setDir(EAST)
@@ -298,7 +301,7 @@
 	tip.setDir(EAST)
 	TEST_ASSERT_EQUAL(gun.firing_muzzle(), muzzle, "A complete five-tile assembly must fire from its tip.")
 	TEST_ASSERT_EQUAL(loader.mounted_gun(), gun, "The interior loader must link through its supporting wall.")
-	var/mob/living/carbon/human/gunner = allocate(/mob/living/carbon/human/consistent, pad_tile)
+	var/mob/living/carbon/human/gunner = allocate(/mob/living/carbon/human/consistent, crew_tile)
 	var/obj/structure/overmap_artillery_shell/shell = allocate(__IMPLIED_TYPE__, loader.loc)
 	gunner.start_pulling(shell)
 	tray.attack_hand(gunner, list())
@@ -317,9 +320,12 @@
 	TEST_ASSERT(!loader.shutters && !(hatch in loader.vis_contents), "An interrupted cycle must release the shutters before another round enters.")
 	TEST_ASSERT(shell.pixel_x == shell.base_pixel_x && shell.pixel_y == shell.base_pixel_y && shell.transform.a == 1, "An interrupted shell must return to its original position and scale.")
 	shell.forceMove(pad_tile)
+	var/obj/structure/overmap_artillery_shell/next_shell = allocate(__IMPLIED_TYPE__, loader.loc)
+	TEST_ASSERT(!next_shell.Move(pad_tile, WEST), "A second shell must wait outside the occupied intake tile.")
 	deadline = world.time + 12 SECONDS
 	UNTIL(gun.shells || world.time >= deadline)
 	TEST_ASSERT(gun.shells == 1 && QDELETED(shell), "Exactly one physical shell must become a single ready shot.")
+	TEST_ASSERT(next_shell.Move(pad_tile, WEST), "The waiting shell must be able to roll onto the cleared intake tile.")
 	TEST_ASSERT_NULL(loader.lift_sound, "A completed stroke must release the motor sound when the shell locks in.")
 	ship.combat_power_managed = TRUE
 	gun.capacitor_charge = gun.energy_per_shot
@@ -341,6 +347,8 @@
 	tip.setDir(EAST)
 	wall.ChangeTurf(/turf/open/floor/plating)
 	TEST_ASSERT(!gun.is_mounted(ship) && !loader.mounted_gun(), "Losing the supporting wall must disconnect the mount and feed.")
+	wall.ChangeTurf(/turf/closed/indestructible/riveted)
+	TEST_ASSERT_EQUAL(loader.mounted_gun(), gun, "Replacing the support with Trurl's riveted hull wall must reconnect the feed.")
 
 /// One full interception, then a depleted field and a second hit on the same exposed hull section.
 /datum/unit_test/overmap_docking/power/capital_impact/Run()

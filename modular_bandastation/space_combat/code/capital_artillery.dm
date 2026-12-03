@@ -28,7 +28,9 @@
 	if(!..())
 		return FALSE
 	var/turf/support = get_step(src, REVERSE_DIR(dir))
-	return iswallturf(support) && vessel.shuttle_areas[get_area(support)] && vessel.is_in_shuttle_bounds(support)
+	if(!iswallturf(support) && !istype(support, /turf/closed/indestructible/riveted))
+		return FALSE
+	return vessel.shuttle_areas[get_area(support)] && vessel.is_in_shuttle_bounds(support)
 
 /// The four synchronized tiles show one recoiling barrel behind the fixed cradle.
 /obj/machinery/overmap_autocannon/heavy/capital/show_muzzle_flash(turf/muzzle, local_angle)
@@ -128,7 +130,7 @@
 	desc = "Снаряд главного калибра пробивает обшивку и разносит оборудование в отсеке за ней. Подтащите его на приёмную площадку загрузчика."
 	icon = CAPITAL_ARTILLERY_ICON
 	icon_state = "shell"
-	density = FALSE
+	density = TRUE
 	anchored = FALSE
 	layer = ABOVE_OBJ_LAYER
 
