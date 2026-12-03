@@ -42,6 +42,9 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/cyan/hidden,
 /turf/open/floor/plating/airless,
 /area/shuttle/overmap_ship/trurl/exterior)
+"ae" = (
+/turf/closed/indestructible/riveted,
+/area/shuttle/overmap_ship/trurl/reactor)
 "af" = (
 /obj/effect/turf_decal/line/dark_blue{
 	dir = 8
@@ -122,6 +125,9 @@
 /obj/item/kirbyplants/organic/plant10,
 /turf/open/floor/wood/large,
 /area/shuttle/overmap_ship/trurl/srt)
+"ao" = (
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/reactor)
 "ap" = (
 /obj/effect/turf_decal/stripes/white/end{
 	color = "#439C1E";
@@ -158,6 +164,10 @@
 	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/trurl/prison/cells)
+"at" = (
+/obj/effect/spawner/structure/window/reinforced/indestructible,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/reactor)
 "au" = (
 /obj/effect/turf_decal/line/dark_blue,
 /turf/open/floor/iron/dark,
@@ -364,6 +374,11 @@
 /obj/effect/spawner/structure/window/reinforced/indestructible,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/trurl/fore)
+"aZ" = (
+/obj/machinery/overmap_ship_shield,
+/obj/structure/cable,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "bb" = (
 /obj/effect/spawner/random/vending/snackvend,
 /obj/effect/turf_decal/line/dark_blue{
@@ -403,6 +418,15 @@
 	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/trurl/maintance)
+"bh" = (
+/obj/machinery/atmospherics/components/unary/portables_connector/layer2{
+	dir = 8;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/obj/machinery/portable_atmospherics/canister/nitrogen,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "bi" = (
 /obj/structure/table/glass,
 /obj/structure/window/reinforced/spawner/directional/north,
@@ -444,6 +468,13 @@
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/trurl/srt)
+"bm" = (
+/obj/structure/overmap_autocannon_barrel/capital/muzzle{
+	dir = 4
+	},
+/obj/structure/fans/tiny,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/ferry)
 "bn" = (
 /obj/effect/turf_decal/line/blue/line/contrasted{
 	dir = 4
@@ -1054,6 +1085,10 @@
 /obj/machinery/duct,
 /turf/open/floor/iron/dark/textured_half,
 /area/shuttle/overmap_ship/trurl/hallway)
+"dl" = (
+/obj/structure/fans/tiny,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/ferry)
 "dm" = (
 /obj/effect/turf_decal/siding/wood/end{
 	dir = 1
@@ -1234,6 +1269,10 @@
 	dir = 4
 	},
 /area/shuttle/overmap_ship/trurl/supplypod/loading/ert)
+"dS" = (
+/obj/effect/spawner/structure/window/reinforced/plasma,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "dT" = (
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
@@ -1338,6 +1377,12 @@
 	},
 /turf/open/water/beach,
 /area/shuttle/overmap_ship/trurl/bar)
+"ek" = (
+/obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible,
+/obj/structure/cable/layer1,
+/obj/machinery/door/airlock/highsecurity,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "el" = (
 /obj/effect/turf_decal/tile/yellow/fourcorners,
 /turf/open/floor/iron/dark,
@@ -1852,14 +1897,14 @@
 /turf/open/floor/catwalk_floor,
 /area/shuttle/overmap_ship/trurl/engine)
 "fV" = (
-/obj/machinery/computer/cargo{
-	dir = 4
-	},
 /obj/effect/turf_decal/tile/dark/fourcorners{
 	alpha = 90
 	},
 /obj/effect/turf_decal/tile/brown/anticorner/contrasted{
 	dir = 1
+	},
+/obj/machinery/computer/overmap_weapon_console{
+	dir = 4
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/trurl/control)
@@ -2917,6 +2962,10 @@
 /obj/structure/light_fake/spot/directional/north,
 /turf/open/floor/iron/dark/small,
 /area/shuttle/overmap_ship/trurl/supplypod/loading/ert)
+"iM" = (
+/obj/structure/stairs/north,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/reactor)
 "iN" = (
 /turf/closed/indestructible/fakedoor/glass_airlock,
 /area/shuttle/overmap_ship/trurl/ferry)
@@ -3256,10 +3305,6 @@
 	pixel_y = 9
 	},
 /obj/effect/turf_decal/tile/blue/full,
-/obj/item/defibrillator/compact/combat/loaded/nanotrasen{
-	pixel_y = -4
-	},
-/obj/item/defibrillator/compact/combat/loaded/nanotrasen,
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/trurl/hospital)
 "jF" = (
@@ -3432,6 +3477,12 @@
 /obj/structure/closet/cabinet,
 /turf/open/floor/carpet/green,
 /area/shuttle/overmap_ship/trurl/srt)
+"kf" = (
+/obj/machinery/atmospherics/components/binary/pump/on/cyan/visible/layer2{
+	dir = 8
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "kg" = (
 /obj/effect/turf_decal/tile/dark/fourcorners{
 	alpha = 90
@@ -3472,6 +3523,12 @@
 	},
 /turf/open/floor/iron/dark/diagonal,
 /area/shuttle/overmap_ship/trurl/cabin/captain)
+"ko" = (
+/obj/structure/overmap_autocannon_barrel/capital{
+	dir = 4
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/ferry)
 "kp" = (
 /obj/structure/table/wood,
 /obj/structure/railing{
@@ -4935,6 +4992,10 @@
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/trurl/engine)
+"oW" = (
+/obj/effect/spawner/structure/window/reinforced/indestructible,
+/turf/open/floor/plating,
+/area/space)
 "oY" = (
 /obj/structure/table/wood,
 /obj/structure/railing{
@@ -5024,6 +5085,13 @@
 	},
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/trurl/supplypod/loading/three)
+"pg" = (
+/obj/machinery/atmospherics/components/unary/thermomachine/freezer/on{
+	dir = 1;
+	piping_layer = 2
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "pk" = (
 /obj/effect/turf_decal/line/dark_red{
 	dir = 1
@@ -5273,6 +5341,20 @@
 /obj/effect/turf_decal/trimline/dark_red,
 /turf/open/floor/iron/smooth_large,
 /area/shuttle/overmap_ship/trurl/briefing)
+"pO" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 4
+	},
+/obj/structure/railing{
+	dir = 4
+	},
+/obj/machinery/conveyor_switch/oneway{
+	id = "main caliber 4"
+	},
+/turf/open/floor/iron/smooth_half{
+	dir = 1
+	},
+/area/shuttle/overmap_ship/trurl/ferry)
 "pP" = (
 /obj/effect/turf_decal/stripes/line{
 	dir = 1
@@ -5692,6 +5774,12 @@
 "rd" = (
 /turf/closed/indestructible/riveted,
 /area/shuttle/overmap_ship/trurl/courtroom)
+"re" = (
+/obj/structure/overmap_autocannon_barrel/capital/chase{
+	dir = 4
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/ferry)
 "rg" = (
 /turf/open/floor/iron/smooth_edge{
 	dir = 1
@@ -5822,6 +5910,13 @@
 	},
 /turf/open/floor/iron/dark/diagonal,
 /area/shuttle/overmap_ship/trurl/bar)
+"rv" = (
+/obj/structure/railing{
+	dir = 8
+	},
+/obj/structure/stairs/north,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/reactor)
 "rw" = (
 /obj/structure/table/glass,
 /obj/item/stamp/denied{
@@ -5926,9 +6021,12 @@
 /turf/open/water/beach,
 /area/shuttle/overmap_ship/trurl/cabin)
 "rL" = (
-/obj/structure/fans/tiny/shield{
-	density = 1;
-	resistance_flags = 115
+/obj/machinery/conveyor/centcom_auto{
+	dir = 4;
+	id = "main caliber 3"
+	},
+/obj/structure/overmap_artillery_shell{
+	dir = 4
 	},
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/trurl/ferry)
@@ -6802,9 +6900,7 @@
 /obj/structure/railing{
 	dir = 9
 	},
-/obj/machinery/computer/camera_advanced{
-	dir = 8
-	},
+/obj/machinery/computer/camera_advanced,
 /obj/effect/turf_decal/line/dark_blue/anticorner{
 	dir = 1
 	},
@@ -7014,6 +7110,11 @@
 /obj/vehicle/sealed/mecha/ripley/deathripley/real,
 /turf/open/floor/mineral/plastitanium/pod,
 /area/shuttle/overmap_ship/trurl/supply)
+"ve" = (
+/obj/machinery/overmap_combat_power,
+/obj/structure/cable,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "vf" = (
 /turf/open/floor/iron/smooth_edge,
 /area/shuttle/overmap_ship/trurl/armory)
@@ -7462,13 +7563,15 @@
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/trurl/supplypod/loading/two)
 "wx" = (
-/obj/structure/cable/layer1,
-/obj/machinery/atmospherics/components/unary/ship_engine_heater{
-	piping_layer = 4
+/obj/structure/overmap_artillery_shell{
+	dir = 4
 	},
-/obj/structure/window/reinforced/plasma/spawner/directional/north,
-/turf/open/floor/catwalk_floor/iron_dark,
-/area/shuttle/overmap_ship/trurl/engine)
+/obj/machinery/conveyor/centcom_auto{
+	dir = 4;
+	id = "main caliber 4"
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/ferry)
 "wy" = (
 /obj/structure/window/reinforced/spawner/directional/east,
 /obj/structure/table/glass,
@@ -7826,9 +7929,6 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 5
 	},
-/obj/structure/railing{
-	dir = 1
-	},
 /obj/structure/light_fake/spot/directional/east,
 /turf/open/floor/iron/smooth_half{
 	dir = 1
@@ -8034,6 +8134,12 @@
 /obj/machinery/light/directional/south,
 /turf/open/floor/iron/dark/diagonal,
 /area/shuttle/overmap_ship/trurl/conference_room)
+"yq" = (
+/obj/machinery/overmap_autocannon/laser{
+	dir = 1
+	},
+/turf/open/floor/engine/airless,
+/area/space/nearstation)
 "yr" = (
 /obj/effect/turf_decal/tile/yellow/half,
 /obj/machinery/computer/atmos_alert{
@@ -8549,9 +8655,6 @@
 /obj/structure/railing{
 	dir = 6
 	},
-/obj/machinery/computer/communications{
-	dir = 1
-	},
 /obj/effect/turf_decal/tile/dark_blue/anticorner,
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/trurl/control)
@@ -8639,6 +8742,12 @@
 	},
 /turf/open/floor/carpet,
 /area/shuttle/overmap_ship/trurl/courtroom)
+"Ai" = (
+/obj/machinery/overmap_autocannon_loader/capital{
+	dir = 4
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/ferry)
 "Aj" = (
 /obj/structure/light_fake/spot/directional/east,
 /obj/structure/railing/platform/corner{
@@ -9153,15 +9262,21 @@
 	dir = 4
 	},
 /area/shuttle/overmap_ship/trurl/hallway)
-"BD" = (
-/obj/machinery/computer/station_alert{
+"BC" = (
+/obj/machinery/atmospherics/pipe/smart/simple/cyan/visible/layer2{
 	dir = 8
 	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
+"BD" = (
 /obj/effect/turf_decal/tile/dark/fourcorners{
 	alpha = 50
 	},
 /obj/effect/turf_decal/tile/yellow/anticorner/contrasted{
 	dir = 4
+	},
+/obj/machinery/computer/monitor{
+	dir = 8
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/trurl/control)
@@ -9270,6 +9385,13 @@
 	},
 /turf/open/water/beach,
 /area/shuttle/overmap_ship/trurl/bar)
+"BX" = (
+/obj/structure/railing{
+	dir = 4
+	},
+/obj/structure/stairs/north,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/reactor)
 "BZ" = (
 /obj/machinery/door/window/brigdoor/left/directional/south,
 /obj/effect/turf_decal/line/dark_red/line/contrasted{
@@ -9368,7 +9490,7 @@
 /area/shuttle/overmap_ship/trurl/fore)
 "Cu" = (
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "Cv" = (
 /obj/structure/table/glass,
 /obj/machinery/fax/admin,
@@ -9555,7 +9677,7 @@
 /obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible,
 /obj/structure/cable/layer1,
 /turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/fore)
+/area/shuttle/overmap_ship/trurl/reactor)
 "CU" = (
 /obj/structure/railing/corner{
 	dir = 8;
@@ -9922,6 +10044,15 @@
 "Ef" = (
 /turf/open/floor/carpet/black,
 /area/shuttle/overmap_ship/trurl/courtroom)
+"Eh" = (
+/obj/machinery/door/airlock/highsecurity,
+/obj/machinery/atmospherics/pipe/heat_exchanging/junction/layer2{
+	dir = 8;
+	pipe_color = "#00FFFF";
+	color = "#00FFFF"
+	},
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "Ej" = (
 /obj/structure/sign/flag/nanotrasen/directional/north,
 /obj/machinery/atmospherics/pipe/smart/manifold/supply/hidden/layer1,
@@ -10316,10 +10447,6 @@
 	},
 /area/shuttle/overmap_ship/trurl/srt)
 "Fg" = (
-/obj/machinery/computer/shuttle/mining{
-	dir = 1;
-	req_access = null
-	},
 /obj/effect/turf_decal/tile/dark/fourcorners{
 	alpha = 90
 	},
@@ -10674,6 +10801,9 @@
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/trurl/control)
+"Gg" = (
+/turf/closed/indestructible/riveted,
+/area/space)
 "Gi" = (
 /obj/structure/lattice/catwalk,
 /obj/structure/marker_beacon/jade,
@@ -10887,7 +11017,6 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 9
 	},
-/obj/effect/spawner/random/structure/shipping_container/gas,
 /turf/open/floor/mineral/plastitanium/pod,
 /area/shuttle/overmap_ship/trurl/supply)
 "GS" = (
@@ -10999,7 +11128,6 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 10
 	},
-/obj/effect/spawner/random/structure/shipping_container/station_appropriate,
 /obj/structure/railing{
 	dir = 8
 	},
@@ -11405,13 +11533,15 @@
 /area/shuttle/overmap_ship/trurl/maintance)
 "Ik" = (
 /obj/structure/railing/corner,
-/obj/machinery/modular_computer/preset/id/centcom{
-	dir = 1
-	},
 /obj/effect/turf_decal/tile/dark_blue/anticorner{
 	dir = 8
 	},
 /obj/machinery/digital_clock/directional/south,
+/obj/machinery/computer/overmap_transponder{
+	name = "Транспондер Трурля";
+	circuit = /obj/item/circuitboard/computer/overmap_transponder/nt/trurl;
+	dir = 1
+	},
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/trurl/control)
 "Im" = (
@@ -11652,6 +11782,12 @@
 	dir = 1
 	},
 /area/shuttle/overmap_ship/trurl/prison)
+"IS" = (
+/obj/structure/overmap_autocannon_barrel/capital/jacket{
+	dir = 4
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/ferry)
 "IT" = (
 /obj/effect/turf_decal/siding,
 /obj/machinery/shower/directional/east,
@@ -11856,6 +11992,12 @@
 	},
 /turf/open/floor/iron/smooth_half,
 /area/shuttle/overmap_ship/trurl/armory)
+"JD" = (
+/obj/machinery/overmap_artillery_tray{
+	dir = 4
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/ferry)
 "JE" = (
 /obj/effect/turf_decal/siding/yellow/corner{
 	dir = 1
@@ -13992,6 +14134,13 @@
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/trurl/control)
+"PI" = (
+/obj/structure/marker_beacon/burgundy,
+/obj/machinery/overmap_autocannon/laser{
+	dir = 1
+	},
+/turf/open/floor/engine/airless,
+/area/shuttle/overmap_ship/trurl/exterior)
 "PM" = (
 /obj/effect/turf_decal/stripes/end{
 	dir = 1
@@ -14243,6 +14392,20 @@
 /obj/machinery/duct,
 /turf/open/floor/iron/white,
 /area/shuttle/overmap_ship/trurl/hospital)
+"QE" = (
+/obj/effect/turf_decal/stripes/line{
+	dir = 4
+	},
+/obj/structure/railing{
+	dir = 4
+	},
+/obj/machinery/conveyor_switch/oneway{
+	id = "main caliber 3"
+	},
+/turf/open/floor/iron/smooth_half{
+	dir = 1
+	},
+/area/shuttle/overmap_ship/trurl/ferry)
 "QG" = (
 /turf/open/floor/carpet/black,
 /area/shuttle/overmap_ship/trurl/admin)
@@ -15103,6 +15266,12 @@
 /obj/effect/turf_decal/tile/brown/fourcorners,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/trurl/supply)
+"TN" = (
+/obj/machinery/overmap_autocannon/heavy/capital{
+	dir = 4
+	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/ferry)
 "TO" = (
 /obj/structure/sign/directions/security/directional/east,
 /obj/structure/sign/directions/medical/directional/east{
@@ -15245,15 +15414,25 @@
 	},
 /turf/closed/indestructible/riveted,
 /area/shuttle/overmap_ship/trurl/srt/brief_srt)
-"Ue" = (
-/obj/machinery/computer/cargo/request{
+"Ud" = (
+/obj/machinery/conveyor/centcom_auto{
+	dir = 4;
+	id = "main caliber 4"
+	},
+/obj/structure/overmap_artillery_shell{
 	dir = 4
 	},
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/trurl/ferry)
+"Ue" = (
 /obj/effect/turf_decal/tile/dark/fourcorners{
 	alpha = 90
 	},
 /obj/effect/turf_decal/tile/brown/half/contrasted{
 	dir = 8
+	},
+/obj/machinery/computer/overmap_drop_pod_console{
+	dir = 4
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/trurl/control)
@@ -15340,6 +15519,11 @@
 /obj/effect/turf_decal/tile/brown/fourcorners,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/trurl/supply)
+"Ur" = (
+/obj/machinery/power/apc/auto_name/directional/west,
+/obj/structure/cable,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "Ut" = (
 /obj/effect/turf_decal/line/dark_blue/line/stripes{
 	dir = 1
@@ -15556,7 +15740,6 @@
 /obj/effect/turf_decal/stripes/line{
 	dir = 10
 	},
-/obj/effect/spawner/random/structure/shipping_container/station_appropriate,
 /turf/open/floor/mineral/plastitanium/pod,
 /area/shuttle/overmap_ship/trurl/supply)
 "UZ" = (
@@ -16242,6 +16425,10 @@
 /obj/machinery/duct,
 /turf/open/floor/carpet/blue,
 /area/shuttle/overmap_ship/trurl/srt)
+"WV" = (
+/obj/structure/cable,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "WW" = (
 /obj/effect/turf_decal/stripes/corner{
 	dir = 8
@@ -16648,13 +16835,13 @@
 /turf/closed/indestructible/riveted,
 /area/shuttle/overmap_ship/trurl/control)
 "XZ" = (
-/obj/machinery/computer/atmos_alert,
 /obj/effect/turf_decal/tile/dark/fourcorners{
 	alpha = 50
 	},
 /obj/effect/turf_decal/tile/yellow/anticorner/contrasted{
 	dir = 4
 	},
+/obj/machinery/computer/overmap_fusion_monitor,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/trurl/control)
 "Ya" = (
@@ -17184,13 +17371,9 @@
 /turf/open/floor/wood/large,
 /area/shuttle/overmap_ship/trurl/cabin/captain)
 "Zq" = (
-/obj/structure/cable/layer1,
-/obj/machinery/atmospherics/components/unary/ship_engine_heater{
-	piping_layer = 4
-	},
-/obj/structure/window/reinforced/plasma/spawner/directional/north,
-/turf/open/floor/catwalk_floor,
-/area/shuttle/overmap_ship/trurl/engine)
+/obj/machinery/atmospherics/pipe/smart/manifold4w/cyan/visible/layer2,
+/turf/open/floor/engine,
+/area/shuttle/overmap_ship/trurl/reactor)
 "Zr" = (
 /obj/effect/turf_decal/siding/wood/end,
 /obj/structure/railing{
@@ -17356,93 +17539,6 @@
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/trurl/control)
-"ae" = (
-/turf/closed/indestructible/riveted,
-/area/shuttle/overmap_ship/trurl/reactor)
-"ao" = (
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"at" = (
-/obj/machinery/atmospherics/components/unary/thermomachine/freezer/on/layer2{
-	dir = 1
-	},
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"aw" = (
-/obj/machinery/power/apc/auto_name/directional/west,
-/obj/structure/cable,
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"ax" = (
-/obj/structure/cable,
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"aA" = (
-/obj/machinery/overmap_combat_power,
-/obj/structure/cable,
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"aM" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/cyan/visible/layer2,
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"aN" = (
-/obj/machinery/atmospherics/components/binary/pump/on/cyan/visible/layer2{
-	dir = 8
-	},
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"aQ" = (
-/obj/machinery/atmospherics/components/unary/portables_connector/layer2{
-	dir = 8;
-	pipe_color = "#00FFFF";
-	color = "#00FFFF"
-	},
-/obj/machinery/portable_atmospherics/canister/nitrogen,
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"aR" = (
-/obj/machinery/overmap_ship_shield,
-/obj/structure/cable,
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"aS" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible,
-/obj/structure/cable/layer1,
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"aX" = (
-/obj/machinery/atmospherics/pipe/smart/manifold4w/green/visible,
-/obj/structure/cable/layer1,
-/obj/machinery/door/airlock/highsecurity,
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"aZ" = (
-/obj/machinery/door/airlock/highsecurity,
-/obj/machinery/atmospherics/pipe/heat_exchanging/junction/layer2{
-	dir = 8;
-	pipe_color = "#00FFFF";
-	color = "#00FFFF"
-	},
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"ba" = (
-/obj/machinery/atmospherics/pipe/smart/simple/cyan/visible/layer2{
-	dir = 8
-	},
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"be" = (
-/obj/effect/spawner/structure/window/reinforced/plasma,
-/turf/open/floor/engine,
-/area/shuttle/overmap_ship/trurl/reactor)
-"bh" = (
-/obj/effect/spawner/structure/window/reinforced/indestructible,
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/trurl/reactor)
-"bm" = (
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/trurl/reactor)
 
 (1,1,1) = {"
 Hh
@@ -26230,10 +26326,10 @@ Hh
 Hh
 ae
 rA
-ao
-ao
-aw
-ao
+Cu
+Cu
+Ur
+Cu
 ae
 Hh
 Hh
@@ -26382,10 +26478,10 @@ Hh
 Hh
 ae
 rA
-ao
-ao
-ax
-ao
+Cu
+Cu
+WV
+Cu
 ae
 Hh
 Hh
@@ -26534,10 +26630,10 @@ Hh
 Hh
 ae
 rA
-ao
-ao
-ax
-ao
+Cu
+Cu
+WV
+Cu
 ae
 Hh
 Hh
@@ -26686,10 +26782,10 @@ Hh
 Hh
 ae
 rA
-aR
-ax
-aA
-ao
+aZ
+WV
+ve
+Cu
 ae
 Hh
 Hh
@@ -26837,11 +26933,11 @@ Hh
 Hh
 Hh
 ae
-ao
-ao
-ao
-ax
-ao
+Cu
+Cu
+Cu
+WV
+Cu
 ae
 Hh
 Hh
@@ -26989,11 +27085,11 @@ Hh
 Hh
 Hh
 ae
-ao
-ao
-ao
-ax
-ao
+Cu
+Cu
+Cu
+WV
+Cu
 ae
 Hh
 Hh
@@ -27141,11 +27237,11 @@ Hh
 Hh
 Hh
 ae
-ao
+Cu
 Ty
 KG
 LI
-ao
+Cu
 ae
 Hh
 Hh
@@ -27293,11 +27389,11 @@ Hh
 Hh
 Hh
 ae
-ao
-aS
+Cu
+CS
 bf
 Iw
-ao
+Cu
 ae
 Hh
 Hh
@@ -27441,15 +27537,15 @@ Hh
 Hh
 Hh
 Hh
-Hh
-Hh
-Hh
+Gg
+Gg
+oW
 ae
-ao
-aS
-ao
-ao
-ao
+Cu
+CS
+Cu
+Cu
+Cu
 ae
 ae
 Hh
@@ -27594,15 +27690,15 @@ Hh
 Hh
 Hh
 ae
-ae
-bh
-ae
-ao
-aS
 ao
 ao
-ao
-ao
+Cu
+Cu
+CS
+Cu
+Cu
+Cu
+Cu
 ae
 Hh
 Hh
@@ -27745,12 +27841,12 @@ Hh
 Hh
 Hh
 Hh
-bh
-bm
+at
 ao
-ao
-be
-aX
+Cu
+Cu
+dS
+ek
 ae
 ae
 ae
@@ -27898,10 +27994,10 @@ Hh
 Hh
 Hh
 ae
+iM
 Ka
-Ka
-ao
-be
+Cu
+dS
 EL
 xr
 xr
@@ -28050,10 +28146,10 @@ Hh
 Hh
 Hh
 ae
+BX
 jx
-jx
-ao
-be
+Cu
+dS
 oB
 tc
 tc
@@ -28201,9 +28297,9 @@ Hh
 Hh
 Hh
 Hh
-bh
-bm
+at
 ao
+Cu
 Lt
 wl
 ll
@@ -28354,9 +28450,9 @@ Hh
 Hh
 Hh
 ae
+rv
 ME
-ME
-ao
+Cu
 wl
 pP
 tc
@@ -28506,9 +28602,9 @@ Hh
 Hh
 Hh
 ae
+iM
 aP
-aP
-ao
+Cu
 wl
 bx
 mC
@@ -28657,12 +28753,12 @@ Hh
 Hh
 Hh
 Hh
-bh
-bm
+at
 ao
-ao
-be
-aZ
+Cu
+Cu
+dS
+Eh
 ae
 ae
 ae
@@ -28810,15 +28906,15 @@ Hh
 Hh
 Hh
 ae
-ae
-bh
-ae
-tv
-ba
 ao
 ao
-ao
-ao
+Cu
+Cu
+BC
+Cu
+Cu
+Cu
+Cu
 ae
 Hh
 Hh
@@ -28961,15 +29057,15 @@ Hh
 Hh
 Hh
 Hh
-Hh
-Hh
-Hh
+Gg
+Gg
+oW
 ae
-ao
-aM
-aM
-aM
-at
+tv
+Zq
+Zq
+Zq
+pg
 ae
 ae
 Hh
@@ -29117,11 +29213,11 @@ Hh
 Hh
 Hh
 ae
-ao
-ao
-ao
-aN
-ao
+Cu
+Cu
+Cu
+kf
+Cu
 ae
 Hh
 Hh
@@ -29269,11 +29365,11 @@ Hh
 Hh
 Hh
 ae
-ao
-ao
-ao
-aQ
-ao
+Cu
+Cu
+Cu
+bh
+Cu
 ae
 Hh
 Hh
@@ -29421,11 +29517,11 @@ Hh
 Hh
 Hh
 ae
-ao
-ao
-ao
-ao
-ao
+Cu
+Cu
+Cu
+Cu
+Cu
 ae
 Hh
 Hh
@@ -29573,11 +29669,11 @@ Hh
 Hh
 Hh
 ae
-ao
+Cu
 gT
-ao
+Cu
 Pi
-ao
+Cu
 ae
 Hh
 Hh
@@ -29725,11 +29821,11 @@ Hh
 Hh
 Hh
 ae
-ao
-ao
-ao
-ao
-ao
+Cu
+Cu
+Cu
+Cu
+Cu
 ae
 Hh
 Hh
@@ -29877,11 +29973,11 @@ Hh
 Hh
 Hh
 ae
-ao
-ao
-ao
-ao
-ao
+Cu
+Cu
+Cu
+Cu
+Cu
 ae
 Hh
 Hh
@@ -30029,11 +30125,11 @@ Hh
 Hh
 Hh
 ae
-ao
-ao
-ao
-ao
-ao
+Cu
+Cu
+Cu
+Cu
+Cu
 ae
 Hh
 Hh
@@ -30181,11 +30277,11 @@ Hh
 Hh
 Hh
 ae
-ao
-ao
-ao
-ao
-ao
+Cu
+Cu
+Cu
+Cu
+Cu
 ae
 Hh
 Hh
@@ -48276,7 +48372,7 @@ vG
 vG
 vG
 Bf
-wx
+AV
 qH
 fr
 fr
@@ -49997,7 +50093,7 @@ Hh
 Hh
 Hh
 Hh
-kz
+PI
 rO
 rO
 oP
@@ -50452,7 +50548,7 @@ Hh
 FM
 FM
 FM
-kz
+PI
 rO
 UN
 tp
@@ -50706,7 +50802,7 @@ Fr
 Jh
 Oq
 fU
-Zq
+lM
 ad
 fr
 FM
@@ -50755,7 +50851,7 @@ Hh
 Hh
 Hh
 Hh
-FM
+yq
 rO
 iW
 hW
@@ -51059,7 +51155,7 @@ Hh
 Hh
 Hh
 Hh
-FM
+yq
 rO
 Jb
 BA
@@ -51364,7 +51460,7 @@ Hh
 Hh
 FM
 FM
-kz
+PI
 rO
 Gf
 qu
@@ -51821,7 +51917,7 @@ Hh
 Hh
 Hh
 Hh
-kz
+PI
 rO
 rO
 BD
@@ -53561,7 +53657,7 @@ BI
 qY
 qY
 IG
-qY
+QE
 qY
 gW
 xg
@@ -53569,7 +53665,7 @@ Kv
 Ye
 qY
 Wm
-qY
+pO
 qY
 sX
 ks
@@ -53748,7 +53844,7 @@ vG
 vG
 vG
 Bf
-wx
+AV
 Fi
 fr
 fr
@@ -53862,19 +53958,19 @@ Ve
 rW
 cF
 mb
+rL
 FS
+rL
 FS
-FS
-FS
-FS
+rL
 al
 mG
 ES
+wx
 FS
+Ud
 FS
-FS
-FS
-FS
+wx
 Ri
 ks
 nK
@@ -54014,19 +54110,19 @@ jq
 et
 cF
 mb
+rL
 FS
+rL
 FS
-FS
-FS
-FS
+rL
 al
 mG
 ES
+wx
 FS
+wx
 FS
-FS
-FS
-FS
+wx
 Ri
 ks
 eD
@@ -54166,19 +54262,19 @@ Go
 aI
 cF
 mb
+rL
 FS
+rL
 FS
-FS
-FS
-FS
+rL
 al
 mG
 ES
+wx
 FS
+wx
 FS
-FS
-FS
-FS
+wx
 Ri
 ks
 EI
@@ -54318,19 +54414,19 @@ Je
 OO
 cF
 wj
+rL
 FS
+rL
 FS
-FS
-FS
-FS
+rL
 sV
 Tg
 hK
+wx
 FS
+wx
 FS
-FS
-FS
-FS
+wx
 ah
 ks
 ks
@@ -54470,19 +54566,19 @@ ur
 HS
 cF
 mb
+rL
 FS
+rL
 FS
-FS
-FS
-FS
+rL
 px
 Tg
 wJ
+wx
 FS
+wx
 FS
-FS
-FS
-FS
+wx
 Ri
 cF
 cF
@@ -54622,19 +54718,19 @@ KF
 oO
 cF
 mb
+JD
 FS
+JD
 FS
-FS
-FS
-FS
+JD
 al
 mG
 ES
+JD
 FS
+JD
 FS
-FS
-FS
-FS
+JD
 Ri
 cF
 cF
@@ -54774,19 +54870,19 @@ Wd
 Wd
 cF
 mb
+Ai
 FS
+Ai
 FS
-FS
-FS
-FS
+Ai
 al
 mG
 ES
+Ai
 FS
+Ai
 FS
-FS
-FS
-FS
+Ai
 Ri
 cF
 Fi
@@ -54926,19 +55022,19 @@ cF
 cF
 cF
 mb
+cF
 FS
+cF
 FS
-FS
-FS
-FS
+cF
 al
 mG
 ES
+cF
 FS
+cF
 FS
-FS
-FS
-FS
+cF
 Ri
 cF
 rF
@@ -55078,19 +55174,19 @@ cF
 cF
 cF
 PS
+TN
 FS
+TN
 FS
-FS
-FS
-FS
+TN
 al
 mG
 ES
+TN
 FS
+TN
 FS
-FS
-FS
-FS
+TN
 xA
 cF
 Fi
@@ -55230,19 +55326,19 @@ FM
 cF
 cF
 cF
+ko
 FS
+ko
 FS
-FS
-FS
-FS
+ko
 yQ
 XF
 en
+ko
 FS
+ko
 FS
-FS
-FS
-FS
+ko
 cF
 cF
 rF
@@ -55382,19 +55478,19 @@ FM
 fq
 cF
 cF
+IS
 FS
+IS
 FS
-FS
-FS
-FS
+IS
 cF
 If
 cF
+IS
 FS
+IS
 FS
-FS
-FS
-FS
+IS
 cF
 cF
 fr
@@ -55534,19 +55630,19 @@ fq
 fq
 cF
 cF
+re
 FS
+re
 FS
-FS
-FS
-FS
+re
 cF
 FS
 cF
+re
 FS
+re
 FS
-FS
-FS
-FS
+re
 cF
 cF
 fr
@@ -55686,19 +55782,19 @@ fq
 fq
 cF
 cF
-rL
-rL
-rL
-rL
-rL
+bm
+dl
+bm
+dl
+bm
 cF
 iN
 cF
-rL
-rL
-rL
-rL
-rL
+bm
+dl
+bm
+dl
+bm
 cF
 Eb
 Hh
