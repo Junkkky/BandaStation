@@ -13,6 +13,11 @@
 /obj/effect/mapping_helpers/airlock/autoname,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/nt_patrol/mess)
+"ab" = (
+/obj/machinery/ship_engine/thruster/directional/west,
+/obj/structure/window/reinforced/plasma/spawner/directional/south,
+/turf/open/floor/plating,
+/area/shuttle/overmap_ship/nt_patrol/engineering)
 "ac" = (
 /obj/structure/cable,
 /obj/machinery/power/apc/auto_name/directional/north{
@@ -850,12 +855,6 @@
 	},
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/nt_patrol/passage)
-"ck" = (
-/obj/machinery/ship_engine/thruster/directional/west,
-/obj/structure/window/reinforced/plasma/spawner/directional/south,
-/obj/machinery/overmap_cruise_controller,
-/turf/open/floor/plating,
-/area/shuttle/overmap_ship/nt_patrol/engineering)
 "cl" = (
 /obj/structure/sign/nanotrasen,
 /turf/closed/wall/mineral/plastitanium/nodiagonal,
@@ -1715,8 +1714,8 @@ Vi
 at
 tJ
 cS
-ck
-wJ
+ab
+tJ
 jy
 Jl
 "}
@@ -2080,7 +2079,7 @@ aM
 cp
 cR
 dx
-wJ
+tJ
 jy
 jy
 "}

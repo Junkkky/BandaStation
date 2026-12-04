@@ -53,13 +53,6 @@
 /obj/machinery/airalarm/directional/north,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/pocketrocket/cargo)
-"af" = (
-/obj/machinery/computer/overmap_transponder/pocketrocket{
-	dir = 2
-	},
-/obj/machinery/overmap_cruise_controller/directional/north,
-/turf/open/floor/carpet/black,
-/area/shuttle/overmap_ship/pocketrocket/bridge)
 "ag" = (
 /obj/machinery/light,
 /obj/effect/turf_decal/stripes/line,
@@ -198,10 +191,6 @@
 /obj/item/stack/sheet/mineral/plasma/thirty,
 /turf/open/floor/plating,
 /area/shuttle/overmap_ship/pocketrocket/maintenance/central)
-"aw" = (
-/obj/machinery/computer/overmap_bluespace,
-/turf/open/floor/carpet/black,
-/area/shuttle/overmap_ship/pocketrocket/bridge)
 "ax" = (
 /obj/machinery/ship_engine/thruster/directional/south,
 /obj/machinery/sleeper{
@@ -253,6 +242,12 @@
 	},
 /turf/open/floor/mineral/titanium,
 /area/shuttle/overmap_ship/pocketrocket/crew)
+"aB" = (
+/obj/machinery/computer/overmap_transponder/pocketrocket{
+	dir = 2
+	},
+/turf/open/floor/carpet/black,
+/area/shuttle/overmap_ship/pocketrocket/bridge)
 "aC" = (
 /obj/machinery/button/door{
 	id = "shutterspocket";
@@ -281,9 +276,11 @@
 /obj/effect/turf_decal/stripes/line,
 /turf/open/floor/iron,
 /area/shuttle/overmap_ship/pocketrocket/cargo)
-"aG" = (
-/turf/closed/wall/mineral/titanium/nodiagonal,
-/area/space)
+"aF" = (
+/obj/machinery/computer/overmap_bluespace,
+/obj/machinery/overmap_cruise_controller/directional/north,
+/turf/open/floor/carpet/black,
+/area/shuttle/overmap_ship/pocketrocket/bridge)
 "aH" = (
 /obj/machinery/atmospherics/pipe/smart/simple/supply/hidden/layer4{
 	dir = 9
@@ -826,7 +823,7 @@ bi
 "}
 (12,1,1) = {"
 JW
-af
+aB
 aq
 cW
 JW
@@ -838,7 +835,7 @@ bi
 "}
 (13,1,1) = {"
 JW
-aw
+aF
 nu
 ac
 JW
@@ -861,7 +858,7 @@ BZ
 bi
 "}
 (15,1,1) = {"
-aG
+JW
 JW
 au
 fr
