@@ -279,12 +279,11 @@
 	},
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/raven/hallway)
-"aC" = (
+"aD" = (
 /obj/machinery/computer/monitor{
 	dir = 8
 	},
 /obj/structure/cable/layer1,
-/obj/machinery/overmap_cruise_controller/directional/east,
 /turf/open/floor/iron/dark,
 /area/shuttle/overmap_ship/raven/power)
 "aE" = (
@@ -398,6 +397,20 @@
 "aR" = (
 /turf/closed/wall/mineral/plastitanium/nodiagonal,
 /area/shuttle/overmap_ship/raven/airlock_port_fore)
+"aS" = (
+/obj/machinery/computer{
+	name = "Вспомогательная консоль";
+	icon_screen = "comm";
+	icon_keyboard = "tech_key";
+	dir = 4
+	},
+/obj/effect/turf_decal/bot_white,
+/obj/effect/decal/cleanable/dirt,
+/obj/machinery/power/apc/auto_name/directional/west,
+/obj/structure/cable,
+/obj/machinery/overmap_cruise_controller/directional/south,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/raven/bridge)
 "aT" = (
 /obj/structure/cable,
 /obj/machinery/atmospherics/pipe/smart/simple/supply/hidden/layer4{
@@ -608,19 +621,6 @@
 "bi" = (
 /turf/closed/wall/mineral/plastitanium/nodiagonal,
 /area/shuttle/overmap_ship/raven/airlock_port_aft)
-"bj" = (
-/obj/machinery/computer{
-	name = "Вспомогательная консоль";
-	icon_screen = "comm";
-	icon_keyboard = "tech_key";
-	dir = 4
-	},
-/obj/effect/turf_decal/bot_white,
-/obj/effect/decal/cleanable/dirt,
-/obj/machinery/power/apc/auto_name/directional/west,
-/obj/structure/cable,
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/raven/bridge)
 "bk" = (
 /obj/machinery/door/airlock/external/ruin,
 /obj/effect/mapping_helpers/airlock/cyclelink_helper{
@@ -2500,7 +2500,7 @@ bS
 gy
 gy
 gS
-bj
+aS
 gz
 dj
 dp
@@ -2671,7 +2671,7 @@ dt
 cB
 hM
 cG
-aC
+aD
 bC
 dM
 am

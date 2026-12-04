@@ -1109,6 +1109,14 @@
 /obj/machinery/light/directional/south,
 /turf/open/floor/iron/dark/smooth_large,
 /area/shuttle/overmap_ship/argos/hallway)
+"cK" = (
+/obj/machinery/firealarm/directional/south,
+/obj/machinery/computer/overmap_weapon_console{
+	dir = 4
+	},
+/obj/machinery/overmap_cruise_controller/directional/west,
+/turf/open/floor/iron/dark/diagonal,
+/area/shuttle/overmap_ship/argos/bridge)
 "cL" = (
 /obj/machinery/atmospherics/pipe/smart/manifold4w/supply/hidden/layer4,
 /obj/structure/cable,
@@ -1282,13 +1290,6 @@
 /obj/machinery/light/directional/north,
 /turf/open/floor/iron/white/diagonal,
 /area/shuttle/overmap_ship/argos/medbay)
-"ds" = (
-/obj/machinery/firealarm/directional/south,
-/obj/machinery/computer/overmap_weapon_console{
-	dir = 4
-	},
-/turf/open/floor/iron/dark/diagonal,
-/area/shuttle/overmap_ship/argos/bridge)
 "dv" = (
 /obj/machinery/firealarm/directional/west,
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on/layer2{
@@ -1428,7 +1429,7 @@ dl
 aU
 cA
 cN
-ds
+cK
 br
 cp
 ci

@@ -451,6 +451,19 @@
 /obj/structure/cable,
 /turf/open/floor/engine,
 /area/shuttle/overmap_ship/trurl/reactor)
+"ba" = (
+/obj/effect/turf_decal/tile/dark/fourcorners{
+	alpha = 50
+	},
+/obj/effect/turf_decal/tile/yellow/anticorner/contrasted{
+	dir = 4
+	},
+/obj/machinery/computer/monitor{
+	dir = 8
+	},
+/obj/machinery/overmap_cruise_controller/directional/east,
+/turf/open/floor/iron/dark,
+/area/shuttle/overmap_ship/trurl/control)
 "bb" = (
 /obj/effect/spawner/random/vending/snackvend,
 /obj/effect/turf_decal/line/dark_blue{
@@ -9312,18 +9325,6 @@
 	},
 /turf/open/floor/engine,
 /area/shuttle/overmap_ship/trurl/reactor)
-"BD" = (
-/obj/effect/turf_decal/tile/dark/fourcorners{
-	alpha = 50
-	},
-/obj/effect/turf_decal/tile/yellow/anticorner/contrasted{
-	dir = 4
-	},
-/obj/machinery/computer/monitor{
-	dir = 8
-	},
-/turf/open/floor/iron/dark,
-/area/shuttle/overmap_ship/trurl/control)
 "BE" = (
 /turf/open/openspace,
 /area/shuttle/overmap_ship/trurl/srt)
@@ -51964,7 +51965,7 @@ Hh
 PI
 rO
 rO
-BD
+ba
 ZG
 lX
 Sf
