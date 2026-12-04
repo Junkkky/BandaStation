@@ -208,11 +208,12 @@
 
 	var/datum/overmap/sector/space/chart = navigation.sector
 	var/datum/overmap/kinetic_shot/shot = allocate(__IMPLIED_TYPE__)
-	shot.apply_impact(chart, navigation, null, null, 1, 0)
-	var/shield_feedback = navigation.pending_impact_feedback
-	TEST_ASSERT(shield_feedback && !navigation.pending_impact_location, "A fully absorbed round must only queue a shield cue")
-	TEST_ASSERT(!navigation.pending_shield_loss, "The first hit must leave the field up")
 	var/obj/projectile/bullet/overmap_kinetic/round_type = shot.projectile_type
+	var/charge_before_hit = shield.charge
+	shot.apply_impact(chart, navigation, null, null, 1, 0)
+	TEST_ASSERT_EQUAL(shield.charge, charge_before_hit - initial(round_type.shield_impact), "The shield must absorb the first round")
+	TEST_ASSERT(!navigation.pending_impact_feedback && !navigation.pending_impact_location, "A fully absorbed round must leave the hull impact queue empty")
+	TEST_ASSERT(!navigation.pending_shield_loss, "The first hit must leave the field up")
 	shield.charge = initial(round_type.shield_impact)
 	shot.apply_impact(chart, navigation, null, null, 1, 0)
 	TEST_ASSERT(!shield.raised && navigation.pending_shield_loss, "The second round must register a depleted field without an internal hit")
@@ -223,7 +224,7 @@
 	heavy_round.target_hull_ref = WEAKREF(ship)
 	target.bullet_act(heavy_round)
 	var/heavy_feedback = navigation.pending_impact_feedback
-	TEST_ASSERT(heavy_feedback > shield_feedback, "A heavy physical hit must take precedence over the buffered shield sound")
+	TEST_ASSERT(heavy_feedback, "The heavy physical hit must queue a hull cue")
 	TEST_ASSERT_EQUAL(navigation.pending_impact_location?.resolve(), side, "The loudest cue must use the actual location of the impact")
 	TEST_ASSERT(navigation.pending_shield_loss, "The hull cue must preserve the separate shield-loss warning")
 
@@ -240,7 +241,7 @@
 	var/obj/projectile/bullet/overmap_kinetic/next_round = allocate(__IMPLIED_TYPE__, mount)
 	next_round.target_hull_ref = WEAKREF(ship)
 	other.bullet_act(next_round)
-	TEST_ASSERT(navigation.pending_impact_feedback > shield_feedback && navigation.pending_impact_feedback < heavy_feedback, "A light hit must have its own priority between a shield hit and a heavy impact")
+	TEST_ASSERT(navigation.pending_impact_feedback > NONE && navigation.pending_impact_feedback < heavy_feedback, "A light physical hit must queue a cue below the heavy impact")
 	var/obj/projectile/bullet/overmap_kinetic/heavy/followup = allocate(__IMPLIED_TYPE__, side)
 	followup.target_hull_ref = WEAKREF(ship)
 	var/obj/structure/closet/new_target = allocate(__IMPLIED_TYPE__, side)
